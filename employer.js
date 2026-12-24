@@ -15,7 +15,7 @@ function closeModal() { $("modal").classList.add("hidden"); }
 function confirmBox(title, msg, ok) { return new Promise((res) => { openModal(`<h2>${esc(title)}</h2><p class="sub">${esc(msg)}</p><button class="btn btn-danger" id="cY" style="width:100%">${esc(ok)}</button><button class="btn btn-ghost" id="cN">Cancel</button>`); $("cY").onclick = () => { closeModal(); res(true); }; $("cN").onclick = () => { closeModal(); res(false); }; }); }
 const fail = (id, t) => { const m = $(id); m.className = "message error"; m.textContent = t; };
 const resumePath = (v) => (v && /^https?:/.test(v) ? (v.includes("/object/public/resumes/") ? decodeURIComponent(v.split("/object/public/resumes/")[1].split("?")[0]) : null) : v || null);
-const logoPath = (u) => (u && u.includes("/object/public/listing-logos/") ? decodeURIComponent(u.split("/object/public/listing-logos/")[1].split("?")[0]) : null);
+const logoPath = (u) => (u && !u.includes("/brand-") && u.includes("/object/public/listing-logos/") ? decodeURIComponent(u.split("/object/public/listing-logos/")[1].split("?")[0]) : null);
 
 document.addEventListener("DOMContentLoaded", async () => {
   if (!sb) return;
@@ -60,11 +60,16 @@ function applyView() {
 }
 
 function dashboard() {
-  $("view").innerHTML = `<div class="seg"><button data-v="listings">Listings</button><button data-v="applicants">Applicants</button></div><div id="pane"></div>`;
+  $("view").innerHTML = `<div class="seg"><button data-v="listings">Listings</button><button data-v="applicants">Applicants</button><button data-v="profile">Profile</button></div><div style="display:flex;justify-content:flex-end"><button class="btn btn-ghost btn-sm" id="rf" aria-label="Refresh" title="Refresh"><i data-lucide="refresh-cw" class="icon"></i></button></div><div id="pane"></div>`;
   document.querySelectorAll(".seg button").forEach((b) => (b.onclick = () => { tab = b.dataset.v; show(); }));
-  show();
+  $("rf").onclick = async () => {
+    $("rf").disabled = true;
+    const r = await sb.from("employer_profiles").select("*").eq("user_id", user.id).maybeSingle(); if (r.data) ep = r.data;
+    await show(); $("rf").disabled = false; toast(r.error ? "Could not refresh." : "Refreshed.");
+  };
+  show(); icons();
 }
-function show() { document.querySelectorAll(".seg button").forEach((b) => b.classList.toggle("on", b.dataset.v === tab)); tab === "listings" ? showListings() : showApplicants(); }
+function show() { document.querySelectorAll(".seg button").forEach((b) => b.classList.toggle("on", b.dataset.v === tab)); return tab === "profile" ? showProfile() : tab === "listings" ? showListings() : showApplicants(); }
 
 async function loadListings() { const { data } = await sb.from("opportunities").select("*").eq("employer_id", user.id).order("created_at", { ascending: false }); listings = data || []; }
 
@@ -89,9 +94,9 @@ function listingForm(o = {}) {
   const req = new Set(o.required_fields || []);
   openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>${o.id ? "Edit listing" : "Post a listing"}</h2><p class="sub">${o.id && o.status === "published" ? "Changing a live listing sends it for approval again." : "New listings go live after a quick review."}</p><div id="fm" class="message hidden"></div>
   <form id="lf"><div class="form-group"><label>Title</label><input name="title" required maxlength="120" value="${esc(o.title)}"></div>
-  <div class="two"><div class="form-group"><label>Company shown to students</label><input name="company" required value="${esc(o.company || ep.org_name)}"></div><div class="form-group"><label>Location</label><input name="location" required value="${esc(o.location)}"></div></div>
+  <div class="two"><div class="form-group"><label>Company shown to students</label><input name="company" required value="${esc(o.company || ep.org_name)}"></div><div class="form-group"><label>Location</label><input name="location" required value="${esc(o.location || (o.title ? "" : ep.location))}"></div></div>
   <div class="two"><div class="form-group"><label>Type</label><select name="type">${["Job", "Internship", "Attachment"].map((t) => `<option ${o.type === t ? "selected" : ""}>${t}</option>`).join("")}</select></div><div class="form-group"><label>Application deadline (optional)</label><input type="date" name="deadline" value="${o.deadline ? new Date(o.deadline).toLocaleDateString("en-CA") : ""}"></div></div>
-  <div class="form-group"><label>Logo (optional)</label>${o.logo_url ? `<div style="display:flex;align-items:center;gap:.7rem;margin-bottom:.4rem"><img src="${esc(o.logo_url)}" alt="" style="width:44px;height:44px;object-fit:contain;border:1px solid var(--line);border-radius:10px"><label style="font-weight:500;font-size:.88rem"><input type="checkbox" name="rmlogo"> Remove logo</label></div>` : ""}<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"><small style="color:var(--mute)">PNG, JPG or WebP, up to 1 MB.</small></div>
+  <div class="form-group"><label>Logo (optional)</label>${!o.id && ep.logo_url ? `<p class="sub">Your profile logo is used unless you choose another.</p>` : ""}${o.logo_url ? `<div style="display:flex;align-items:center;gap:.7rem;margin-bottom:.4rem"><img src="${esc(o.logo_url)}" alt="" style="width:44px;height:44px;object-fit:contain;border:1px solid var(--line);border-radius:10px"><label style="font-weight:500;font-size:.88rem"><input type="checkbox" name="rmlogo"> Remove logo</label></div>` : ""}<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"><small style="color:var(--mute)">PNG, JPG or WebP, up to 1 MB.</small></div>
   <div class="form-group"><label>Description</label><textarea name="description" rows="5" required style="width:100%;padding:.75rem .9rem;border:1px solid var(--line);border-radius:10px;font:inherit">${esc(o.description)}</textarea></div>
   <div class="form-group"><label>Details to collect from applicants</label><div class="checks2">${fields.map((f) => `<label><input type="checkbox" name="rf" value="${esc(f.key)}" ${req.has(f.key) ? "checked" : ""}> ${esc(f.label)}</label>`).join("")}</div></div>
   <p class="sub" style="font-size:.82rem">Never ask applicants to pay anything. Listings that ask for money are removed.</p>
@@ -106,6 +111,7 @@ function listingForm(o = {}) {
       const path = `${user.id}/${crypto.randomUUID()}.${ext}`, up = await sb.storage.from("listing-logos").upload(path, file, { contentType: file.type }); if (up.error) return bad("Logo upload failed: " + up.error.message);
       row.logo_url = sb.storage.from("listing-logos").getPublicUrl(path).data.publicUrl;
     } else if (f.get("rmlogo")) row.logo_url = null;
+    else if (!o.id && ep.logo_url) row.logo_url = ep.logo_url;
     const { error } = await (o.id ? sb.from("opportunities").update(row).eq("id", o.id) : sb.from("opportunities").insert([{ ...row, status: "pending" }]));
     if (error) return bad(error.message);
     const old = logoPath(o.logo_url); if (o.id && old && (row.logo_url === null || (row.logo_url && row.logo_url !== o.logo_url))) sb.storage.from("listing-logos").remove([old]);
@@ -152,17 +158,19 @@ function detail(a, p, lid) {
 function applicantTools(apps, P, id) {
   const rows = [...document.querySelectorAll("#pane [data-a]")], app = (r) => apps.find((a) => String(a.id) === r.dataset.a);
   const shown = () => rows.filter((r) => r.style.display !== "none"), picked = () => shown().filter((r) => r.querySelector(".pick").checked);
+  let rg = null;
   const filter = () => {
     const q = $("fq").value.trim().toLowerCase(), st = $("fs").value;
     rows.forEach((r) => {
       const a = app(r), p = P[a.user_id] || {};
       const hit = [p.full_name, a.user_email, p.institution, p.course, p.county].join(" ").toLowerCase().includes(q);
-      const ok = !st || (st === "new" ? !ST.includes(a.status) : a.status === st);
+      const ok = NiaCal.has(rg, a.created_at) && (!st || (st === "new" ? !ST.includes(a.status) : a.status === st));
       r.style.display = hit && ok ? "" : "none";
       if (!(hit && ok)) r.querySelector(".pick").checked = false;
     });
     $("all").checked = false;
   };
+  NiaCal.button($("fq").parentNode, (r) => { rg = r; filter(); });
   $("fq").oninput = filter; $("fs").onchange = filter;
   $("all").onchange = () => shown().forEach((r) => (r.querySelector(".pick").checked = $("all").checked));
   $("bs").onchange = async () => {
@@ -182,5 +190,31 @@ function applicantTools(apps, P, id) {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob(["\ufeff" + out.map((x) => x.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
     link.download = "applicants.csv"; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+}
+
+// Organisation profile. Its location and logo are filled into new listings.
+function showProfile() {
+  const field = (n, l, extra = "") => `<div class="form-group"><label>${l}</label><input name="${n}" value="${esc(ep[n])}" ${extra}></div>`;
+  $("pane").innerHTML = `<div id="pm" class="message hidden"></div><form id="pf">
+    <p><b>${esc(ep.org_name)}</b><br><span class="sub">To change the organisation name, contact Nia so it can be reviewed.</span></p>
+    <div class="form-group"><label>Logo</label>${ep.logo_url ? `<img src="${esc(ep.logo_url)}" alt="" style="width:56px;height:56px;object-fit:contain;display:block;margin-bottom:.4rem">` : ""}<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG or WebP, up to 1 MB.</small></div>
+    ${field("location", "Location", 'maxlength="100"')}${field("contact_name", "Contact person", 'maxlength="100"')}${field("phone", "Phone", 'maxlength="30"')}${field("website", "Website", 'type="url" maxlength="200" placeholder="https://"')}
+    <div class="form-group"><label>About</label><textarea name="about" rows="4" maxlength="800" style="width:100%">${esc(ep.about)}</textarea></div>
+    <button class="btn btn-submit" id="ps">Save profile</button></form>`;
+  $("pf").onsubmit = async (e) => {
+    e.preventDefault(); const f = new FormData(e.target), v = (k) => String(f.get(k) || "").trim() || null, file = f.get("logo");
+    const bad = (t) => { fail("pm", t); $("ps").disabled = false; }; $("ps").disabled = true;
+    let logo = ep.logo_url || null;
+    if (file && file.size) {
+      const ext = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" }[file.type]; if (!ext || file.size > 1048576) return bad("Logo must be a PNG, JPG or WebP image up to 1 MB.");
+      const path = `${user.id}/brand-${crypto.randomUUID()}.${ext}`, up = await sb.storage.from("listing-logos").upload(path, file, { contentType: file.type });
+      if (up.error) return bad("Logo upload failed: " + up.error.message);
+      logo = sb.storage.from("listing-logos").getPublicUrl(path).data.publicUrl;
+    }
+    const patch = { location: v("location"), contact_name: v("contact_name"), phone: v("phone"), website: v("website"), about: v("about"), logo_url: logo };
+    const { error } = await sb.rpc("update_employer_profile", { p: patch });
+    if (error) return bad(error.message);
+    Object.assign(ep, patch); toast("Profile saved."); showProfile();
   };
 }

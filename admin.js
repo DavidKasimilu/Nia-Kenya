@@ -46,6 +46,8 @@ async function route() {
   document.querySelectorAll("#nav .grp").forEach((b) => b.classList.toggle("on", GROUPS.find((x) => x.id === b.dataset.g).items.some((i) => i[0] === v))); closePop();
   $("view").onclick = null; $("view").innerHTML = empty("Loading…");
   try { await views[v](); } catch (e) { $("view").innerHTML = empty("Something went wrong: " + e.message); }
+  $("view").insertAdjacentHTML("afterbegin", `<div style="display:flex;justify-content:flex-end"><button class="btn btn-ghost btn-sm" id="rf" aria-label="Refresh" title="Refresh"><i data-lucide="refresh-cw" class="icon"></i></button></div>`);
+  $("rf").onclick = (e) => { e.stopPropagation(); e.currentTarget.disabled = true; route(); }; icons();
   icons(); window.scrollTo(0, 0);
 }
 
@@ -66,7 +68,7 @@ async function overview() {
 }
 
 /* ---------- Opportunities ---------- */
-function logoPath(u) { return u && u.includes("/object/public/listing-logos/") ? decodeURIComponent(u.split("/object/public/listing-logos/")[1].split("?")[0]) : null; }
+function logoPath(u) { return u && !u.includes("/brand-") && u.includes("/object/public/listing-logos/") ? decodeURIComponent(u.split("/object/public/listing-logos/")[1].split("?")[0]) : null; }
 async function dropLogos(list, remaining) {
   const keep = new Set((remaining || []).map((x) => x.logo_url).filter(Boolean));
   const paths = list.map((o) => (keep.has(o.logo_url) ? null : logoPath(o.logo_url))).filter(Boolean);
