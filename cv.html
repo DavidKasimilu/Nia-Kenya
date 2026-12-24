@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CV and letter | Nia</title>
+<link rel="stylesheet" href="base.css">
+<style>
+body{margin:0;font-family:system-ui,sans-serif}main{max-width:720px;margin:0 auto;padding:1.25rem}
+label{display:block;font-weight:600;font-size:.88rem;margin:.8rem 0 .25rem}
+input,textarea{width:100%;box-sizing:border-box;padding:.65rem;border:1px solid #ccc;border-radius:8px;font:inherit}
+.row{display:flex;gap:.6rem;flex-wrap:wrap;margin:1rem 0}
+#out{background:#fff;color:#000;border:1px solid #ddd;padding:2rem;line-height:1.5;overflow-wrap:anywhere}
+#out h1{margin:0}#out h2{font-size:1rem;text-transform:uppercase;border-bottom:1px solid #000;margin:1.2rem 0 .5rem}#out p{white-space:pre-wrap;margin:.5rem 0}
+@media print{.no-print{display:none}main{max-width:none;padding:0}#out{border:0;padding:0}@page{margin:18mm}}
+</style>
+</head>
+<body>
+<main>
+  <div class="no-print">
+    <a href="dashboard.html">← Back to opportunities</a>
+    <h1>CV and attachment letter</h1>
+    <p>Fill in what applies. Save each one as a PDF, then upload your CV in your profile.</p>
+    <form id="f"></form>
+    <div class="row">
+      <button class="btn btn-primary" id="cv" type="button">Show CV</button>
+      <button class="btn btn-ghost" id="letter" type="button">Show letter</button>
+      <button class="btn btn-ghost" id="print" type="button">Save as PDF</button>
+    </div>
+  </div>
+  <div id="out"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(async () => {
+  const sb = window.supabase.createClient("https://nia-gateway.davidkasimilu71.workers.dev", "cf-worker-edge-managed", { auth: { persistSession: true, autoRefreshToken: true } });
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return (location.href = "index.html");
+  const $ = (id) => document.getElementById(id);
+  const F = [["name", "Full name"], ["phone", "Phone"], ["email", "Email"], ["county", "County"], ["institution", "Institution"], ["course", "Course"], ["period", "Year of study or completion"],
+    ["summary", "About you (2 or 3 sentences)", 3], ["skills", "Skills", 3], ["experience", "Experience and projects", 5], ["education", "Other education and certificates", 3], ["referees", "Referees", 3],
+    ["company", "Letter: organisation"], ["role", "Letter: department or role"], ["dates", "Letter: attachment dates, e.g. May to August 2027"], ["why", "Letter: why this organisation", 3]];
+  $("f").innerHTML = F.map(([k, l, r]) => `<label for="${k}">${l}</label>${r ? `<textarea id="${k}" rows="${r}"></textarea>` : `<input id="${k}">`}`).join("");
+  const key = "nia-cv-" + session.user.id;
+  const { data: p } = await sb.from("profiles").select("full_name,phone,county,institution,course").eq("id", session.user.id).maybeSingle();
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) {}
+  const start = { name: p?.full_name, phone: p?.phone, email: session.user.email, county: p?.county, institution: p?.institution, course: p?.course };
+  F.forEach(([k]) => ($(k).value = saved[k] ?? start[k] ?? ""));
+  const v = (k) => $(k).value.trim();
+  const add = (tag, text) => { if (!text) return; const e = document.createElement(tag); e.textContent = text; $("out").append(e); };
+  const contact = () => [v("phone"), v("email"), v("county")].filter(Boolean).join(" · ");
+  let mode = "cv";
+  function draw() {
+    $("out").textContent = "";
+    if (mode === "cv") {
+      add("h1", v("name")); add("p", contact());
+      const section = (title, text) => { if (text) { add("h2", title); add("p", text); } };
+      section("Profile", v("summary"));
+      section("Education", [[v("course"), v("institution"), v("period")].filter(Boolean).join(", "), v("education")].filter(Boolean).join("\n"));
+      section("Skills", v("skills")); section("Experience and projects", v("experience")); section("Referees", v("referees"));
+    } else {
+      add("p", [v("name"), contact()].filter(Boolean).join("\n"));
+      add("p", new Date().toLocaleDateString("en-KE", { day: "numeric", month: "long", year: "numeric" }));
+      add("p", "The Human Resource Manager\n" + (v("company") || "[Organisation]"));
+      add("p", "Dear Sir or Madam,");
+      add("p", "RE: APPLICATION FOR INDUSTRIAL ATTACHMENT" + (v("role") ? ", " + v("role").toUpperCase() : ""));
+      add("p", `I am a student of ${v("course") || "[course]"} at ${v("institution") || "[institution]"}, and I am applying for an industrial attachment at your organisation${v("dates") ? " from " + v("dates") : ""}.`);
+      add("p", v("why"));
+      add("p", "I would welcome the chance to discuss my application. My CV is attached.");
+      add("p", "Yours faithfully,\n\n\n" + v("name"));
+    }
+  }
+  $("f").oninput = () => { try { localStorage.setItem(key, JSON.stringify(Object.fromEntries(F.map(([k]) => [k, $(k).value])))); } catch (e) {} draw(); };
+  $("cv").onclick = () => { mode = "cv"; draw(); };
+  $("letter").onclick = () => { mode = "letter"; draw(); };
+  $("print").onclick = () => window.print();
+  draw();
+})();
+</script>
+</body>
+</html>
