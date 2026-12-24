@@ -60,7 +60,7 @@ function applyView() {
 }
 
 function dashboard() {
-  $("view").innerHTML = `<div class="seg"><button data-v="listings">Listings</button><button data-v="applicants">Applicants</button><button data-v="profile">Profile</button></div><div style="display:flex;justify-content:flex-end"><button class="btn btn-ghost btn-sm" id="rf" aria-label="Refresh" title="Refresh"><i data-lucide="refresh-cw" class="icon"></i></button></div><div id="pane"></div>`;
+  $("view").innerHTML = `<div class="page-bar"><div class="seg"><button data-v="listings">Listings</button><button data-v="applicants">Applicants</button><button data-v="profile">Profile</button></div><button class="rfb" id="rf" aria-label="Refresh" title="Refresh"><i data-lucide="refresh-cw" class="icon"></i></button></div><div id="pane"></div>`;
   document.querySelectorAll(".seg button").forEach((b) => (b.onclick = () => { tab = b.dataset.v; show(); }));
   $("rf").onclick = async () => {
     $("rf").disabled = true;
@@ -196,12 +196,12 @@ function applicantTools(apps, P, id) {
 // Organisation profile. Its location and logo are filled into new listings.
 function showProfile() {
   const field = (n, l, extra = "") => `<div class="form-group"><label>${l}</label><input name="${n}" value="${esc(ep[n])}" ${extra}></div>`;
-  $("pane").innerHTML = `<div id="pm" class="message hidden"></div><form id="pf">
-    <p><b>${esc(ep.org_name)}</b><br><span class="sub">To change the organisation name, contact Nia so it can be reviewed.</span></p>
-    <div class="form-group"><label>Logo</label>${ep.logo_url ? `<img src="${esc(ep.logo_url)}" alt="" style="width:56px;height:56px;object-fit:contain;display:block;margin-bottom:.4rem">` : ""}<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG or WebP, up to 1 MB.</small></div>
-    ${field("location", "Location", 'maxlength="100"')}${field("contact_name", "Contact person", 'maxlength="100"')}${field("phone", "Phone", 'maxlength="30"')}${field("website", "Website", 'type="url" maxlength="200" placeholder="https://"')}
-    <div class="form-group"><label>About</label><textarea name="about" rows="4" maxlength="800" style="width:100%">${esc(ep.about)}</textarea></div>
-    <button class="btn btn-submit" id="ps">Save profile</button></form>`;
+  $("pane").innerHTML = `<div id="pm" class="message hidden"></div><form id="pf" class="pf">
+    <div class="pf-id">${ep.logo_url ? `<img class="pf-logo" src="${esc(ep.logo_url)}" alt="">` : `<span class="pf-logo">${esc((ep.org_name || "?")[0])}</span>`}<h2>${esc(ep.org_name)}</h2><p class="sub">Contact Nia to change the name.</p>
+      <label for="pl">Change logo</label><input id="pl" type="file" name="logo" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG or WebP, up to 1 MB</small></div>
+    <div><div class="pf-grid">${field("location", "Location", 'maxlength="100"')}${field("website", "Website", 'type="url" maxlength="200" placeholder="https://"')}${field("contact_name", "Contact person", 'maxlength="100"')}${field("phone", "Phone", 'type="tel" maxlength="30"')}
+      <div class="form-group wide"><label>About</label><textarea name="about" rows="5" maxlength="800">${esc(ep.about)}</textarea></div></div>
+    <button class="btn btn-submit" id="ps">Save profile</button></div></form>`;
   $("pf").onsubmit = async (e) => {
     e.preventDefault(); const f = new FormData(e.target), v = (k) => String(f.get(k) || "").trim() || null, file = f.get("logo");
     const bad = (t) => { fail("pm", t); $("ps").disabled = false; }; $("ps").disabled = true;

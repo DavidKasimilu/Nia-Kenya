@@ -1,0 +1,18 @@
+/* Minimal landing page. Loaded after landing.css. */
+body{background:#fff}
+.nav{background:#ffffffd9;backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.hero{padding-block:clamp(3rem,9vw,7.5rem);gap:clamp(2rem,6vw,5rem);align-items:center}
+.hero h1{font-size:clamp(2.6rem,6.4vw,5rem);line-height:.98;letter-spacing:-.05em;font-weight:800;text-wrap:balance}
+.hero h1 em{font-style:normal;color:var(--green);display:block}
+.hero .lead{font-size:1.12rem;line-height:1.65;max-width:46ch;margin-block:1.5rem 2rem}
+#top .btn,.nav .btn{border-radius:99px}
+section{padding-block:clamp(3.5rem,8vw,6.5rem)}
+section.alt{background:#f6f8f6}
+.eyebrow{display:none}
+.sec-head{text-align:left;margin:0 0 2.5rem;max-width:34rem}
+.sec-head h2{font-size:clamp(1.8rem,3.6vw,2.7rem);letter-spacing:-.035em;line-height:1.1}
+.grid3{gap:2.5rem}
+#top .grid3 .card{background:none;border:0;border-top:2px solid var(--ink);border-radius:0;box-shadow:none;padding:1.25rem 0 0;transform:none}
+.step-n{font-size:.85rem;color:var(--green);letter-spacing:0}
+.faq{max-width:760px}
+@media(max-width:700px){.grid3{gap:1.75rem}.hero .hero-cta .btn{width:100%;justify-content:center}}

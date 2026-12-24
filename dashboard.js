@@ -141,8 +141,11 @@ function openApply(id) {
 async function submitApply(e) {
   e.preventDefault(); const o = state.current; if (!o) return;
   const answers = {}; new FormData($("applyForm")).forEach((v, k) => (answers[k] = String(v).trim()));
-  const btn = $("applySubmit"); btn.disabled = true; btn.textContent = "Submitting…";
-  const { error } = await sb.from("applications").insert([{ opportunity_id: o.id, user_id: state.user.id, user_email: state.user.email, resume_url: state.profile.resume_url, answers }]);
+  const btn = $("applySubmit"); btn.disabled = true;
+  const run = NiaUI.progress(btn);
+  const [{ error }] = await Promise.all([sb.from("applications").insert([{ opportunity_id: o.id, user_id: state.user.id, user_email: state.user.email, resume_url: state.profile.resume_url, answers }]), run]);
+  btn.classList.remove("progress"); btn.textContent = error ? "Submit application" : "Applied ✓";
+  if (!error) await new Promise((r) => setTimeout(r, 700));
   btn.disabled = false; btn.textContent = "Submit application";
   if (error && /row-level security|42501/i.test((error.code || "") + error.message)) { closeAll(); state.subActive = false; return openPaywall(o); }
   if (error) { const m = $("applyMsg"); m.className = "message error"; m.textContent = error.code === "23505" ? "You have already applied to this opportunity." : error.message.replace(/^.*Missing required detail: /, "Please fill in: "); return; }

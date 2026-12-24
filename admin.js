@@ -46,7 +46,7 @@ async function route() {
   document.querySelectorAll("#nav .grp").forEach((b) => b.classList.toggle("on", GROUPS.find((x) => x.id === b.dataset.g).items.some((i) => i[0] === v))); closePop();
   $("view").onclick = null; $("view").innerHTML = empty("Loading…");
   try { await views[v](); } catch (e) { $("view").innerHTML = empty("Something went wrong: " + e.message); }
-  $("view").insertAdjacentHTML("afterbegin", `<div style="display:flex;justify-content:flex-end"><button class="btn btn-ghost btn-sm" id="rf" aria-label="Refresh" title="Refresh"><i data-lucide="refresh-cw" class="icon"></i></button></div>`);
+  $("view").insertAdjacentHTML("afterbegin", `<div class="page-bar"><h1>${esc({ fields: "Applicant details", audit: "Audit log", opportunities: "Listings", applications: "Applicants" }[v] || v[0].toUpperCase() + v.slice(1))}</h1><button class="rfb" id="rf" aria-label="Refresh" title="Refresh"><i data-lucide="refresh-cw" class="icon"></i></button></div>`);
   $("rf").onclick = (e) => { e.stopPropagation(); e.currentTarget.disabled = true; route(); }; icons();
   icons(); window.scrollTo(0, 0);
 }
@@ -253,7 +253,7 @@ async function announcements() {
   const { data, error } = await sb.from("announcements").select("*").order("created_at", { ascending: false }); if (error) throw error;
   $("view").innerHTML = head("Announcements", "The newest active message shows as a banner on the student feed.") +
     `<form class="panel" id="af" style="margin-bottom:1rem"><div class="form-group"><label>New message (sent to every student's notifications)</label><input id="aMsg" maxlength="200" required placeholder="e.g. New attachment listings are live"></div><button class="btn btn-primary">Publish</button></form>
-    <div class="rows">${(data || []).map((a) => `<div class="r"><div class="grow"><h3>${esc(a.message)}</h3><p>${dt(a.created_at)}</p></div>${badge(a.active ? "active" : "draft").replace("draft", "off")}<div class="acts"><button class="ib" data-t="${esc(a.id)}" title="Toggle"><i data-lucide="${a.active ? "eye-off" : "eye"}" class="icon"></i><span>Toggle</span></button><button class="ib d" data-d="${esc(a.id)}" title="Delete"><i data-lucide="trash-2" class="icon"></i><span>Delete</span></button></div></div>`).join("") || empty("No announcements yet.")}</div>`;
+    <div class="rows">${(data || []).map((a) => `<div class="r"><div class="grow"><h3>${esc(a.message)}</h3><p>${dt(a.created_at)}</p></div>${badge(a.active ? "active" : "draft").replace("draft", "off")}<div class="acts"><button class="ib" data-t="${esc(a.id)}" title="Toggle"><i data-lucide="${a.active ? "eye-off" : "eye"}" class="icon"></i><span>Toggle</span></button><button class="ib d" data-hold data-d="${esc(a.id)}" title="Delete"><i data-lucide="trash-2" class="icon"></i><span>Delete</span></button></div></div>`).join("") || empty("No announcements yet.")}</div>`;
   $("af").onsubmit = async (e) => { e.preventDefault(); const { error } = await sb.from("announcements").insert([{ message: $("aMsg").value.trim(), created_by: me.id }]); if (error) return toast(error.message); await log("announcement.create", "announcement", "", { message: $("aMsg").value.trim() }); route(); };
   $("view").onclick = async (e) => { const b = e.target.closest("button[data-t],button[data-d]"); if (!b) return; const a = data.find((x) => x.id === (b.dataset.t || b.dataset.d)); if (b.dataset.t) await sb.from("announcements").update({ active: !a.active }).eq("id", a.id); else await sb.from("announcements").delete().eq("id", a.id); route(); };
 }
