@@ -86,7 +86,6 @@ async function loadFeed(reset) {
 }
 
 function render() {
-  $("count").textContent = `${state.total} ${state.total === 1 ? "opportunity" : "opportunities"}`;
   $("feed").innerHTML = state.items.length ? state.items.map(card).join("") : `<div class="empty"><i data-lucide="${state.type === "Saved" ? "bookmark" : "search-x"}" class="icon"></i><p>${state.type === "Saved" ? "You haven't saved anything yet." : "No opportunities match your filters."}</p></div>`;
   $("moreBtn").classList.toggle("hidden", state.items.length >= state.total); $("alertCta").classList.toggle("hidden", state.staff); icons();
 }

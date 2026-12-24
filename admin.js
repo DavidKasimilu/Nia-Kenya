@@ -505,8 +505,9 @@ async function messagesView() {
   draw();
   $("mRows").onclick = (e) => {
     const r = e.target.closest("[data-m]"); if (!r) return; const x = m.data.find((y) => y.id === r.dataset.m);
-    openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>${esc(x.title)}</h2><p class="sub">${esc(x.opp_title)} · from ${esc(x.sender_name)} (${esc(x.sender_role)}) · ${dt(x.created_at)}</p><p style="white-space:pre-wrap;color:var(--ink-2);margin-bottom:1rem">${esc(x.body || "(no message text)")}</p><p class="sub" style="margin:0">${x.recipient_count} recipient(s), ${(R[x.id] || { read: 0 }).read} have read it.</p>`);
+    openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>${esc(x.title)}</h2><p class="sub">${esc(x.opp_title)} · from ${esc(x.sender_name)} (${esc(x.sender_role)}) · ${dt(x.created_at)}</p><p style="white-space:pre-wrap;color:var(--ink-2);margin-bottom:1rem">${esc(x.body || "(no message text)")}</p><p class="sub" style="margin:0">${x.recipient_count} recipient(s), ${(R[x.id] || { read: 0 }).read} have read it.</p><h3 style="font-size:1rem;margin:1rem 0 .4rem">Sent to</h3><div id="rcps"></div>`);
     $("x").onclick = closeModal;
+    NiaUI.recipients(sb, x.id, $("rcps"));
   };
   $("nm").onclick = () => {
     const choices = (ops.data || []).filter((o) => withApplicants.has(o.id));

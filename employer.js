@@ -122,15 +122,24 @@ function listingForm(o = {}) {
 async function showApplicants(sel) {
   await loadListings();
   if (!listings.length) { $("pane").innerHTML = `<div class="empty">Post a listing to start receiving applicants.</div>`; return; }
-  const id = sel || listings[0].id;
-  const { data: apps } = await sb.from("applications").select("*").eq("opportunity_id", id).neq("status", "withdrawn").order("created_at", { ascending: false });
+  const id = sel || "all", title = (i) => listings.find((o) => o.id === i)?.title || "";
+  const { data: apps } = await sb.from("applications").select("*").in("opportunity_id", id === "all" ? listings.map((o) => o.id) : [id]).neq("status", "withdrawn").order("created_at", { ascending: false });
   const ids = [...new Set((apps || []).map((a) => a.user_id))], pr = ids.length ? (await sb.from("profiles").select("id,full_name,phone,whatsapp,county,institution,course,resume_url").in("id", ids)).data || [] : [], P = Object.fromEntries(pr.map((x) => [x.id, x]));
-  $("pane").innerHTML = `<div class="toolbar"><select id="lsel">${listings.map((o) => `<option value="${esc(o.id)}" ${o.id === id ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select>${(apps || []).length ? `<button class="btn btn-primary" id="msgAll"><i data-lucide="mail" class="icon"></i> Message all</button>` : ""}</div>
+  $("pane").innerHTML = `<div class="toolbar"><select id="lsel"><option value="all">All listings</option>${listings.map((o) => `<option value="${esc(o.id)}" ${o.id === id ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select>${id !== "all" && (apps || []).length ? `<button class="btn btn-primary" id="msgAll"><i data-lucide="mail" class="icon"></i> Message all</button>` : ""}</div>
     ${(apps || []).length ? `<div class="toolbar"><input id="fq" type="search" placeholder="Name, institution, course or county"><select id="fs"><option value="">All statuses</option>${["new", ...ST].map((x) => `<option>${x}</option>`).join("")}</select></div><div class="toolbar"><label><input type="checkbox" id="all"> Select all shown</label><select id="bs"><option value="">Move selected to…</option>${ST.map((x) => `<option>${x}</option>`).join("")}</select><button class="btn btn-ghost btn-sm" id="csv">Export CSV</button></div>` : ""}
-    <div class="rows">${(apps || []).map((a) => `<div class="r" data-a="${esc(a.id)}" style="cursor:pointer"><input type="checkbox" class="pick" aria-label="Select applicant"><div class="grow"><h3>${esc(P[a.user_id]?.full_name || a.user_email)}</h3><p>${esc(a.user_email)} · applied ${dt(a.created_at)}</p></div>${badge(a.status)}<span class="ib"><i data-lucide="eye" class="icon"></i><span>View</span></span></div>`).join("") || `<div class="empty">No applicants yet for this listing.</div>`}</div>`;
+    <div class="rows">${(apps || []).map((a) => `<div class="r" data-a="${esc(a.id)}" style="cursor:pointer"><input type="checkbox" class="pick" aria-label="Select applicant"><div class="grow"><h3>${esc(P[a.user_id]?.full_name || a.user_email)}</h3><p>${esc(a.user_email)} ${id === "all" ? "· " + esc(title(a.opportunity_id)) : ""} · applied ${dt(a.created_at)}</p></div>${badge(a.status)}<span class="ib"><i data-lucide="eye" class="icon"></i><span>View</span></span></div>`).join("") || `<div class="empty">No applicants yet for this listing.</div>`}</div>`;
   if ((apps || []).length) applicantTools(apps, P, id);
-  const { data: sent } = await sb.from("opportunity_messages").select("id,title,created_at,recipient_count").eq("opportunity_id", id).eq("sender_id", user.id).order("created_at", { ascending: false });
-  if ((sent || []).length) $("pane").insertAdjacentHTML("beforeend", `<h3 style="margin:1.5rem 0 .6rem;font-size:1rem">Messages sent</h3><div class="rows">${sent.map((x) => `<div class="r"><div class="grow"><h3>${esc(x.title)}</h3><p>${dt(x.created_at)} · ${x.recipient_count} recipient(s)</p></div></div>`).join("")}</div>`);
+  const list = document.querySelector("#pane .rows");
+  if (list && (apps || []).length) {
+    const rows = [...list.children], isNew = (r) => !ST.includes(apps.find((x) => String(x.id) === r.dataset.a).status);
+    [["New applicants", rows.filter(isNew)], ["Already reviewed", rows.filter((r) => !isNew(r))]].forEach(([name, group]) => {
+      if (group.length) { list.insertAdjacentHTML("beforeend", `<h3 style="margin:1rem 0 .25rem;font-size:1rem">${name} (${group.length})</h3>`); list.append(...group); }
+    });
+  }
+  let sq = sb.from("opportunity_messages").select("id,title,body,opportunity_id,created_at,recipient_count").eq("sender_id", user.id).order("created_at", { ascending: false });
+  if (id !== "all") sq = sq.eq("opportunity_id", id);
+  const { data: sent } = await sq;
+  if ((sent || []).length) $("pane").insertAdjacentHTML("beforeend", `<h3 style="margin:1.5rem 0 .6rem;font-size:1rem">Messages sent</h3><div class="rows">${sent.map((x) => `<div class="r" data-msg="${esc(x.id)}" style="cursor:pointer"><div class="grow"><h3>${esc(x.title)}</h3><p>${esc(title(x.opportunity_id))} · ${dt(x.created_at)} · ${x.recipient_count} recipient(s)</p></div><span class="ib"><i data-lucide="eye" class="icon"></i><span>View</span></span></div>`).join("")}</div>`);
   icons(); $("lsel").onchange = () => showApplicants($("lsel").value);
   if ($("msgAll")) $("msgAll").onclick = () => {
     const o = listings.find((x) => x.id === id);
@@ -138,7 +147,13 @@ async function showApplicants(sel) {
     $("x").onclick = closeModal;
     $("go").onclick = async () => { const t = $("mt").value.trim(); if (!t) return fail("fm", "Add a title."); const r = await sb.rpc("send_opportunity_message", { p_opp: id, p_title: t, p_body: $("mb").value.trim() || null }); if (r.error) return fail("fm", r.error.message); closeModal(); toast("Sent to " + r.data + " applicant(s)."); showApplicants(id); };
   };
-  $("pane").onclick = (e) => { if (e.target.closest("input,select,label")) return; const r = e.target.closest("[data-a]"); if (r) detail(apps.find((a) => a.id === r.dataset.a), P[apps.find((a) => a.id === r.dataset.a).user_id] || {}, id); };
+  $("pane").onclick = (e) => { if (e.target.closest("input,select,label")) return;
+    const m = e.target.closest("[data-msg]");
+    if (m) {
+      const x = sent.find((y) => String(y.id) === m.dataset.msg);
+      openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>${esc(x.title)}</h2><p class="sub">${esc(title(x.opportunity_id))} · ${dt(x.created_at)}</p><p style="white-space:pre-wrap">${esc(x.body || "(no message text)")}</p><h3 style="font-size:1rem;margin:1rem 0 .4rem">Sent to</h3><div id="rcps"></div>`);
+      $("x").onclick = closeModal; return NiaUI.recipients(sb, x.id, $("rcps"));
+    } const r = e.target.closest("[data-a]"); if (r) detail(apps.find((a) => a.id === r.dataset.a), P[apps.find((a) => a.id === r.dataset.a).user_id] || {}, id); };
 }
 
 function detail(a, p, lid) {

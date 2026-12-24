@@ -22,7 +22,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let pendingEmail = "";
 
+  let loader = null;
   function showMessage(text, isError = false) {
+    loader?.stop();
     if (!authMessage) return;
     authMessage.textContent = text;
     authMessage.className = `message ${isError ? "error" : "info"}`;
@@ -115,6 +117,7 @@ document.addEventListener("DOMContentLoaded", () => {
   ];
 
   async function routeUser(user) {
+    if (loader) await loader.done();
     const email = user.email ? user.email.toLowerCase() : "";
     if (ADMIN_EMAILS.includes(email)) {
       window.location.href = "admin.html";
@@ -176,6 +179,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       try {
+        loader = NiaUI.loader(document.querySelector("#authModal .modal"));
         const { data, error } = await supabaseClient.auth.signInWithPassword({
           email,
           password,
@@ -232,6 +236,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       try {
+        loader = NiaUI.loader(document.querySelector("#authModal .modal"));
         const { data, error } = await supabaseClient.auth.signUp({
           email,
           password,
@@ -278,6 +283,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       try {
+        loader = NiaUI.loader(document.querySelector("#authModal .modal"));
         const { data, error } = await supabaseClient.auth.verifyOtp({
           email: pendingEmail,
           token: token,
