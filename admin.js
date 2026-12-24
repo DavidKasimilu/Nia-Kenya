@@ -52,12 +52,13 @@ async function route() {
 /* ---------- Overview ---------- */
 async function overview() {
   const [s, r, rep] = await Promise.all([sb.rpc("admin_dashboard_stats"), sb.from("applications").select("id,user_email,created_at,opportunities(title)").order("created_at", { ascending: false }).limit(6), sb.from("listing_reports").select("id", { count: "exact", head: true }).eq("status", "open")]);
-  if (s.error) throw s.error; const d = s.data, days = d.applications_by_day || [], max = Math.max(1, ...days.map((x) => x.count));
+  if (s.error) throw s.error; const d = s.data;
   const st = (i, l, v, n) => `<div class="stat"><div class="l"><i data-lucide="${i}" class="icon"></i>${l}</div><div class="v">${v}</div><div class="n">${n || "&nbsp;"}</div></div>`;
   $("view").innerHTML = head("Overview", "How Nia is doing right now.") +
     `<div class="stats">${st("briefcase", "Open listings", d.opportunities_open, d.opportunities_total + " total")}${st("inbox", "Applications", d.applications_total, d.applications_new + " new, " + d.applications_7d + " this week")}${st("users", "Students", d.students_total, "+" + d.students_7d + " this week")}${st("user-x", "Banned", d.users_banned)}<a class="stat" href="#reports" style="display:block"><div class="l"><i data-lucide="flag" class="icon"></i>Open reports</div><div class="v">${rep.count ?? 0}</div><div class="n">${rep.count ? "Needs review" : "All clear"}</div></a></div>
-    <div class="cols"><div class="panel"><h2>Applications, last 14 days</h2><div class="chart">${days.map((x) => `<div style="height:${(x.count / max) * 100}%" data-t="${esc(x.day)}: ${x.count}"></div>`).join("")}</div></div>
+    <div class="cols"><div class="panel"><h2>Applications</h2><div id="chBar"></div><p id="chSum" style="font-size:.85rem;color:var(--mute)"></p><div class="chart" id="ch" style="gap:2px"></div></div>
     <div class="panel"><h2>Latest applications</h2>${(r.data || []).map((a) => `<p style="font-size:.88rem;margin-bottom:.6rem"><b>${esc(a.opportunities?.title || "Removed listing")}</b><br><span style="color:var(--mute)">${esc(a.user_email)} · ${dt(a.created_at)}</span></p>`).join("") || "<p style='color:var(--mute)'>Nothing yet.</p>"}</div></div>`;
+  NiaCal.button($("chBar"), (r) => drawChart(r || NiaCal.last(30)), NiaCal.last(30)); drawChart(NiaCal.last(30));
   const t = await sb.rpc("traction_stats"); if (t.error || !$("view").querySelector(".stats")) return;
   const m = t.data;
   $("view").insertAdjacentHTML("beforeend", `<h2 style="margin:1.5rem 0 .6rem">Traction</h2><div class="stats">${st("activity", "Active students", m.active_7d, "last 7 days, " + m.active_30d + " in 30")}${st("inbox", "Applications per listing", m.per_listing ?? "–", "published and closed listings")}${st("clock", "Median response", m.response_hours == null ? "–" : m.response_hours + " h", m.responded + " responses tracked")}${st("award", "Placements", m.placements, "marked by your team")}</div>`);
@@ -74,20 +75,23 @@ async function dropLogos(list, remaining) {
 async function opportunities() {
   const [o, st, epr] = await Promise.all([sb.from("opportunities").select("*").order("created_at", { ascending: false }), sb.rpc("admin_listing_stats"), sb.from("employer_profiles").select("user_id,org_name")]);
   if (o.error) throw o.error;
-  const data = o.data || [], S = Object.fromEntries((st.data || []).map((x) => [x.opportunity_id, x])), sel = new Set(), E = Object.fromEntries((epr.data || []).map((e) => [e.user_id, e.org_name])); let lim = 25;
+  const data = o.data || [], S = Object.fromEntries((st.data || []).map((x) => [x.opportunity_id, x])), sel = new Set(), E = Object.fromEntries((epr.data || []).map((e) => [e.user_id, e.org_name])); let lim = 25, rg = null;
+  const shown = () => { const q = $("oQ").value.toLowerCase(), st = $("oSt").value, ty = $("oTy").value; return data.filter((x) => (!q || (x.title + " " + x.company + " " + x.location).toLowerCase().includes(q)) && (!st || x.status === st) && (!ty || x.type === ty) && NiaCal.has(rg, x.created_at)); };
   const btn = (k, id, icon, label, cls = "") => `<button class="ib ${cls}" data-${k}="${esc(id)}"><i data-lucide="${icon}" class="icon"></i><span>${label}</span></button>`;
-  const row = (x) => { const s = S[x.id] || {}, pub = x.status === "published"; return `<div class="r"><input type="checkbox" class="ck" data-k="${esc(x.id)}" ${sel.has(x.id) ? "checked" : ""} aria-label="Select listing"><div class="grow"><h3>${esc(x.title)}</h3><p>${esc(x.company)} · ${esc(x.location)} · ${esc(x.type)}${x.deadline ? " · closes " + dt(x.deadline) : ""}${x.employer_id && E[x.employer_id] ? " · by " + esc(E[x.employer_id]) : ""}${x.featured ? " · ★ featured" : ""}</p><p>${s.applicants ?? 0} applicants · ${s.saves ?? 0} saved${s.open_reports ? ` · <b style="color:var(--red)">${s.open_reports} open report(s)</b>` : ""}</p></div>${badge(x.status)}<div class="acts">${btn("e", x.id, "pencil", "Edit")}${btn("t", x.id, pub ? "lock" : "send", pub ? "Close" : x.status === "pending" ? "Approve" : "Publish")}${isAdmin ? btn("f", x.id, "star", x.featured ? "Unfeature" : "Feature") : ""}${btn("c", x.id, "copy", "Duplicate")}${s.applicants ? btn("m", x.id, "mail", "Message") : ""}${isAdmin ? btn("d", x.id, "trash-2", "Delete", "d") : ""}</div></div>`; };
+  const row = (x) => { const s = S[x.id] || {}, pub = x.status === "published"; return `<div class="r"><input type="checkbox" class="ck" data-k="${esc(x.id)}" ${sel.has(x.id) ? "checked" : ""} aria-label="Select listing"><div class="grow"><h3>${esc(x.title)}</h3>${x.employer_id ? btn("view", x.id, "eye", x.status === "pending" ? "View and approve" : "View") : ""}<p>${esc(x.company)} · ${esc(x.location)} · ${esc(x.type)}${x.deadline ? " · closes " + dt(x.deadline) : ""}${x.employer_id && E[x.employer_id] ? " · by " + esc(E[x.employer_id]) : ""}${x.featured ? " · ★ featured" : ""}</p><p>${s.applicants ?? 0} applicants · ${s.saves ?? 0} saved${s.open_reports ? ` · <b style="color:var(--red)">${s.open_reports} open report(s)</b>` : ""}</p></div>${badge(x.status)}<div class="acts">${btn("e", x.id, "pencil", "Edit")}${btn("t", x.id, pub ? "lock" : "send", pub ? "Close" : x.status === "pending" ? "Approve" : "Publish")}${isAdmin ? btn("f", x.id, "star", x.featured ? "Unfeature" : "Feature") : ""}${btn("c", x.id, "copy", "Duplicate")}${s.applicants ? btn("m", x.id, "mail", "Message") : ""}${isAdmin ? btn("d", x.id, "trash-2", "Delete", "d") : ""}</div></div>`; };
   function bar() { $("bulk").style.display = sel.size ? "flex" : "none"; $("bulkN").textContent = sel.size + " selected"; }
-  function draw() { $("oRows").innerHTML = (data.slice(0, lim).map(row).join("") || empty("No listings yet.")) + (data.length > lim ? `<button class="btn btn-ghost" id="oMore">Show more (${data.length - lim} left)</button>` : ""); icons(); if ($("oMore")) $("oMore").onclick = () => { lim += 25; draw(); }; bar(); }
+  function draw() { $("oRows").innerHTML = (shown().slice(0, lim).map(row).join("") || empty("No listings match.")) + (shown().length > lim ? `<button class="btn btn-ghost" id="oMore">Show more (${shown().length - lim} left)</button>` : ""); icons(); if ($("oMore")) $("oMore").onclick = () => { lim += 25; draw(); }; bar(); }
   $("view").innerHTML = head("", "", `<button class="btn btn-green" id="newOpp"><i data-lucide="plus" class="icon"></i> New listing</button>`) +
-    `<div class="toolbar" id="bulk" style="display:none;align-items:center"><b id="bulkN"></b><button class="btn btn-ghost" data-bulk="published">Publish</button><button class="btn btn-ghost" data-bulk="closed">Close</button>${isAdmin ? `<button class="btn btn-ghost" data-bulk="delete" style="color:var(--red)">Delete</button>` : ""}<button class="btn btn-ghost" data-bulk="all">Select all</button><button class="btn btn-ghost" data-bulk="clear">Clear</button></div><div class="rows" id="oRows"></div>`;
+    `<div class="toolbar" id="oBar"><input id="oQ" placeholder="Search title, company or location"><select id="oSt"><option value="">All statuses</option><option>pending</option><option>published</option><option>draft</option><option>closed</option></select><select id="oTy"><option value="">All types</option><option>Job</option><option>Internship</option><option>Attachment</option></select></div><div class="toolbar" id="bulk" style="display:none;align-items:center"><b id="bulkN"></b><button class="btn btn-ghost" data-bulk="published">Publish</button><button class="btn btn-ghost" data-bulk="closed">Close</button>${isAdmin ? `<button class="btn btn-ghost" data-bulk="delete" style="color:var(--red)">Delete</button>` : ""}<button class="btn btn-ghost" data-bulk="all">Select all</button><button class="btn btn-ghost" data-bulk="clear">Clear</button></div><div class="rows" id="oRows"></div>`;
+  const refilter = () => { sel.clear(); lim = 25; draw(); };
+  ["oQ", "oSt", "oTy"].forEach((i) => ($(i).oninput = refilter)); NiaCal.button($("oBar"), (r) => { rg = r; refilter(); });
   draw(); $("newOpp").onclick = () => oppForm();
   $("view").onchange = (e) => { const c = e.target.closest(".ck"); if (!c) return; c.checked ? sel.add(c.dataset.k) : sel.delete(c.dataset.k); bar(); };
   $("view").onclick = async (e) => {
     const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
     if (d.bulk) {
       const ids = [...sel];
-      if (d.bulk === "all") { data.forEach((x) => sel.add(x.id)); return draw(); }
+      if (d.bulk === "all") { shown().forEach((x) => sel.add(x.id)); return draw(); }
       if (d.bulk === "clear") { sel.clear(); return draw(); }
       if (!ids.length) return;
       if (d.bulk === "delete") {
@@ -99,6 +103,7 @@ async function opportunities() {
       const { error } = await sb.from("opportunities").update({ status: d.bulk }).in("id", ids); if (error) return toast(error.message);
       await log("opportunity.bulk_" + d.bulk, "opportunity", "", { count: ids.length }); toast("Done."); return route();
     }
+    if (d.view) return reviewListing(data.find((y) => String(y.id) === d.view), E);
     const x = data.find((y) => y.id === (d.e || d.t || d.c || d.m || d.d || d.f)); if (!x) return;
     if (d.f) { const { error } = await sb.from("opportunities").update({ featured: !x.featured }).eq("id", x.id); if (error) return toast(error.message); await log(x.featured ? "opportunity.unfeature" : "opportunity.feature", "opportunity", x.id, { title: x.title }); return route(); }
     if (d.e) return oppForm(x);
@@ -159,16 +164,17 @@ async function applications() {
   if (a.error) throw a.error; const ids = [...new Set(a.data.map((x) => x.user_id).filter(Boolean))];
   const pr = ids.length ? (await sb.from("profiles").select("id,full_name,phone,whatsapp,county,institution,course,resume_url").in("id", ids)).data || [] : [];
   const P = Object.fromEntries(pr.map((x) => [x.id, x])); let list = a.data;
-  let lim = 25; const selA = new Set();
+  let lim = 25, rg = null; const selA = new Set();
   const draw = () => {
     const fo = $("fOpp").value, fs = $("fSt").value, q = $("fQ").value.toLowerCase();
-    list = a.data.filter((x) => (!fo || x.opportunity_id === fo) && (!fs || x.status === fs) && (!q || (x.user_email + " " + (P[x.user_id]?.full_name || "")).toLowerCase().includes(q)));
+    list = a.data.filter((x) => (!fo || x.opportunity_id === fo) && (!fs || x.status === fs) && NiaCal.has(rg, x.created_at) && (!q || (x.user_email + " " + (P[x.user_id]?.full_name || "")).toLowerCase().includes(q)));
     $("appRows").innerHTML = (list.slice(0, lim).map((x) => `<div class="r" data-a="${esc(x.id)}" style="cursor:pointer"><input type="checkbox" class="ck" data-k="${esc(x.id)}" ${selA.has(x.id) ? "checked" : ""} aria-label="Select applicant"><div class="grow"><h3>${esc(P[x.user_id]?.full_name || x.user_email)}</h3><p>${esc(x.opportunities?.title || "Removed listing")} · ${dt(x.created_at)}</p></div>${badge(x.status)}<span class="ib"><i data-lucide="pencil" class="icon"></i><span>Update</span></span></div>`).join("") || empty("No applications match.")) + (list.length > lim ? `<button class="btn btn-ghost" id="appMore">Show more (${list.length - lim} left)</button>` : "");
     if ($("appMore")) $("appMore").onclick = () => { lim += 25; draw(); };
     icons();
   };
   $("view").innerHTML = head("Applicants", "Review and contact applicants.", `<button class="btn btn-ghost" id="csv"><i data-lucide="download" class="icon"></i> Export CSV</button>`) +
     `<div class="toolbar"><input id="fQ" placeholder="Search name or email"><select id="fOpp"><option value="">All listings</option>${o.data.map((x) => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join("")}</select><select id="fSt"><option value="">All statuses</option>${[...ST, "withdrawn"].map((s) => `<option>${s}</option>`).join("")}</select></div><div class="toolbar" id="aBulk" style="display:none;align-items:center"><b id="aBulkN"></b><select id="aBulkSt" class="sel">${ST.map((s) => `<option>${s}</option>`).join("")}</select><button class="btn btn-primary" id="aBulkGo">Set status</button><button class="btn btn-ghost" id="aBulkClr">Clear</button></div><div class="rows" id="appRows"></div>`;
+  NiaCal.button($("fQ").parentNode, (r) => { rg = r; lim = 25; selA.clear(); draw(); });
   ["fQ", "fOpp", "fSt"].forEach((i) => ($(i).oninput = () => { lim = 25; draw(); })); draw();
   const aBar = () => { $("aBulk").style.display = selA.size ? "flex" : "none"; $("aBulkN").textContent = selA.size + " selected"; };
   $("appRows").onchange = (e) => { const c = e.target.closest(".ck"); if (!c) return; c.checked ? selA.add(c.dataset.k) : selA.delete(c.dataset.k); aBar(); };
@@ -203,14 +209,16 @@ function appDetail(a, p) {
 /* ---------- Users ---------- */
 async function users() {
   const { data, error } = await sb.from("profiles").select("id,email,full_name,role,status,created_at,institution").order("created_at", { ascending: false }); if (error) throw error;
-  let lim = 25;
+  let lim = 25, rg = null;
   const draw = () => {
-    const q = $("uQ").value.toLowerCase(); const l = data.filter((u) => !q || ((u.full_name || "") + u.email).toLowerCase().includes(q));
+    const q = $("uQ").value.toLowerCase(), role = $("uRole").value, st = $("uSt").value, inst = $("uInst").value;
+    const l = data.filter((u) => (!q || ((u.full_name || "") + " " + u.email).toLowerCase().includes(q)) && (!role || u.role === role) && (!st || u.status === st) && (!inst || (u.institution || "").trim() === inst) && NiaCal.has(rg, u.created_at));
+    $("uN").textContent = l.length + " of " + data.length + " accounts";
     $("uRows").innerHTML = (l.slice(0, lim).map((u) => `<div class="r"><div class="grow"><h3>${esc(u.full_name || u.email)}</h3><p>${esc(u.email)} · joined ${dt(u.created_at)}${u.institution ? " · " + esc(u.institution) : ""}</p></div>${u.role !== "student" ? badge(u.role).replace("b-" + u.role, "b-published") : ""}${badge(u.status || "active")}
       ${isAdmin && u.role !== "admin" && u.id !== me.id ? `<div class="acts"><button class="ib" data-m="${esc(u.id)}" title="${u.role === "moderator" ? "Remove moderator" : "Make moderator"}"><i data-lucide="${u.role === "moderator" ? "shield-off" : "shield"}" class="icon"></i><span>${u.role === "moderator" ? "Remove moderator" : "Make moderator"}</span></button><button class="ib" data-b="${esc(u.id)}" title="${u.status === "banned" ? "Unban" : "Ban"}"><i data-lucide="${u.status === "banned" ? "user-check" : "ban"}" class="icon"></i><span>${u.status === "banned" ? "Unban" : "Ban"}</span></button><button class="ib d" data-x="${esc(u.id)}" title="Delete"><i data-lucide="trash-2" class="icon"></i><span>Delete</span></button></div>` : ""}</div>`).join("") || empty("No users found.")) + (l.length > lim ? `<button class="btn btn-ghost" id="uMore">Show more (${l.length - lim} left)</button>` : ""); icons(); if ($("uMore")) $("uMore").onclick = () => { lim += 25; draw(); };
   };
-  $("view").innerHTML = head("Users", data.length + " registered accounts.") + `<div class="toolbar"><input id="uQ" placeholder="Search name or email"></div><div class="rows" id="uRows"></div>`;
-  $("uQ").oninput = () => { lim = 25; draw(); }; draw();
+  $("view").innerHTML = head("Users", data.length + " registered accounts.") + `<div class="toolbar"><input id="uQ" placeholder="Search name or email">${[["uRole", "All roles", data.map((u) => u.role)], ["uSt", "All statuses", data.map((u) => u.status)], ["uInst", "All institutions", data.map((u) => (u.institution || "").trim())]].map(([i, all, v]) => `<select id="${i}"><option value="">${all}</option>${[...new Set(v.filter(Boolean))].sort().map((x) => `<option>${esc(x)}</option>`).join("")}</select>`).join("")}</div><p id="uN" style="font-size:.85rem;color:var(--mute)"></p><div class="rows" id="uRows"></div>`;
+  ["uQ", "uRole", "uSt", "uInst"].forEach((i) => ($(i).oninput = () => { lim = 25; draw(); })); NiaCal.button($("uQ").parentNode, (r) => { rg = r; lim = 25; draw(); }); draw();
   $("uRows").onclick = async (e) => {
     const b = e.target.closest("button"); if (!b) return; const u = data.find((x) => x.id === (b.dataset.b || b.dataset.x || b.dataset.m));
     if (b.dataset.m) { const nr = u.role === "moderator" ? "student" : "moderator"; const { error } = await sb.from("profiles").update({ role: nr }).eq("id", u.id); if (error) return toast(error.message); await log("user.role", "user", u.id, { email: u.email, role: nr }); toast("Role set to " + nr + "."); return route(); }
@@ -250,8 +258,9 @@ async function announcements() {
 
 /* ---------- Audit log ---------- */
 async function audit() {
-  const { data, error } = await sb.from("audit_log").select("*").order("created_at", { ascending: false }).limit(100); if (error) throw error;
-  $("view").innerHTML = head("Audit log", "The last 100 admin actions.") + `<div class="rows">${(data || []).map((l) => `<div class="r"><div class="grow"><h3>${esc(l.action)}</h3><p>${esc(l.actor_email || "system")} · ${new Date(l.created_at).toLocaleString("en-KE")}${l.details && Object.keys(l.details).length ? " · " + esc(Object.values(l.details).join(", ")) : ""}</p></div></div>`).join("") || empty("No activity logged yet.")}</div>`;
+  const { data, error } = await sb.from("audit_log").select("*").order("created_at", { ascending: false }).limit(1000); if (error) throw error;
+  $("view").innerHTML = head("Audit log", "The last 1000 admin actions.") + `<div class="toolbar" id="dBar"></div><div class="rows">${(data || []).map((l) => `<div class="r" data-at="${esc(l.created_at)}"><div class="grow"><h3>${esc(l.action)}</h3><p>${esc(l.actor_email || "system")} · ${new Date(l.created_at).toLocaleString("en-KE")}${l.details && Object.keys(l.details).length ? " · " + esc(Object.values(l.details).join(", ")) : ""}</p></div></div>`).join("") || empty("No activity logged yet.")}</div>`;
+  dateRows();
 }
 
 /* ---------- Applicant-detail catalog ---------- */
@@ -296,11 +305,13 @@ async function reportsView() {
   const pr = ids.length ? (await sb.from("profiles").select("id,email,full_name").in("id", ids)).data || [] : []; const P = Object.fromEntries(pr.map((x) => [x.id, x]));
   const RST = ["open", "reviewing", "resolved", "dismissed"];
   $("view").innerHTML = head("Reports", "Listings students have flagged.") + `<div class="toolbar"><select id="rSt"><option value="">All reports</option>${RST.map((s) => `<option ${s === "open" ? "selected" : ""}>${s}</option>`).join("")}</select></div><div class="rows" id="rRows"></div>`;
+  let rg = null;
   const draw = () => {
     const f = $("rSt").value, l = data.filter((x) => !f || x.status === f);
-    $("rRows").innerHTML = l.map((x) => `<div class="r" data-r="${esc(x.id)}" style="cursor:pointer"><div class="grow"><h3>${esc(REASONS[x.reason] || x.reason)}: ${esc(x.opportunities?.title || "Removed listing")}</h3><p>${esc(P[x.reporter_id]?.email || "unknown")} · ${dt(x.created_at)}</p></div>${badge(x.status)}<span class="ib"><i data-lucide="eye" class="icon"></i><span>Review</span></span></div>`).join("") || empty("No reports here."); icons();
+    $("rRows").innerHTML = l.filter((x) => NiaCal.has(rg, x.created_at)).map((x) => `<div class="r" data-r="${esc(x.id)}" style="cursor:pointer"><div class="grow"><h3>${esc(REASONS[x.reason] || x.reason)}: ${esc(x.opportunities?.title || "Removed listing")}</h3><p>${esc(P[x.reporter_id]?.email || "unknown")} · ${dt(x.created_at)}</p></div>${badge(x.status)}<span class="ib"><i data-lucide="eye" class="icon"></i><span>Review</span></span></div>`).join("") || empty("No reports here."); icons();
   };
-  $("rSt").onchange = draw; draw();
+  $("rSt").onchange = draw; const dh = document.createElement("div"); dh.className = "toolbar"; $("rRows").before(dh); NiaCal.button(dh, (r) => { rg = r; draw(); });
+  draw();
   $("rRows").onclick = (e) => {
     const row = e.target.closest("[data-r]"); if (!row) return; const x = data.find((y) => y.id === row.dataset.r), o = x.opportunities || {};
     openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>${esc(REASONS[x.reason] || x.reason)}</h2><p class="sub">${esc(o.title || "Removed listing")} ${o.company ? "· " + esc(o.company) : ""}</p>
@@ -320,7 +331,7 @@ async function billingView() {
   const [st, pl, py, act, rev] = await Promise.all([
     sb.from("app_settings").select("value").eq("key", "subscriptions_required").maybeSingle(),
     sb.from("plans").select("*").order("sort_order"),
-    sb.from("payments").select("*").order("created_at", { ascending: false }).limit(50),
+    sb.from("payments").select("*").order("created_at", { ascending: false }).limit(1000),
     sb.from("subscriptions").select("user_id", { count: "exact", head: true }).gt("paid_until", new Date().toISOString()),
     sb.from("payments").select("amount_kes").eq("source", "paystack").gte("created_at", since).limit(5000),
   ]);
@@ -332,13 +343,14 @@ async function billingView() {
     <div class="cols"><div class="panel"><h2>Paywall</h2><p style="color:var(--ink-2);font-size:.9rem;margin-bottom:1rem">${on ? "Students need an active membership to apply." : "Everyone can apply for free. Turn this on when you are ready to charge."}</p><button class="btn ${on ? "btn-ghost" : "btn-green"}" id="payToggle">${on ? "Turn paywall off" : "Turn paywall on"}</button>
     <h2 style="margin-top:1.4rem">Plan prices (KES)</h2>${plans.map((p) => `<div class="toolbar" style="align-items:center"><span style="min-width:90px">${esc(p.name)}</span><input type="number" min="1" data-pa="${esc(p.code)}" value="${esc(p.amount_kes)}" style="max-width:110px;flex:none;min-width:0"><button class="btn btn-primary" data-ps="${esc(p.code)}">Save</button></div>`).join("")}</div>
     <div class="panel"><h2>Give free membership</h2><form id="grantForm"><div class="form-group"><label>Student email</label><input id="gEmail" type="email" required></div><div class="form-group"><label>Days</label><input id="gDays" type="number" min="1" max="365" value="30" required></div><div class="form-group"><label>Note (optional)</label><input id="gNote"></div><button class="btn btn-primary">Grant</button></form></div></div>
-    <h2 style="margin:1.5rem 0 .75rem;font-size:1.05rem">Recent payments</h2><div class="rows">${list.map((p) => `<div class="r"><div class="grow"><h3>${p.source === "admin_grant" ? "Free membership" : "KES " + Number(p.amount_kes)}</h3><p>${esc(E[p.user_id] || "deleted account")} · ${dt(p.created_at)} · ${p.days_added} days</p></div>${badge(p.source === "admin_grant" ? "off" : "active").replace("off", "gift").replace("active", "paid")}</div>`).join("") || empty("No payments yet.")}</div>`;
+    <h2 style="margin:1.5rem 0 .75rem;font-size:1.05rem">Recent payments</h2><div class="toolbar" id="dBar"></div><div class="rows">${list.map((p) => `<div class="r" data-at="${esc(p.created_at)}"><div class="grow"><h3>${p.source === "admin_grant" ? "Free membership" : "KES " + Number(p.amount_kes)}</h3><p>${esc(E[p.user_id] || "deleted account")} · ${dt(p.created_at)} · ${p.days_added} days</p></div>${badge(p.source === "admin_grant" ? "off" : "active").replace("off", "gift").replace("active", "paid")}</div>`).join("") || empty("No payments yet.")}</div>`;
   $("payToggle").onclick = async () => {
     if (!on && !(await confirmBox("Turn the paywall on?", "Students without an active membership will no longer be able to apply.", "Turn on"))) return;
     const { error } = await sb.from("app_settings").upsert({ key: "subscriptions_required", value: !on, updated_at: new Date().toISOString() }); if (error) return toast(error.message);
     await log("paywall." + (on ? "off" : "on"), "settings", "subscriptions_required"); toast("Paywall " + (on ? "off" : "on") + "."); route();
   };
   $("view").onclick = async (e) => { const b = e.target.closest("[data-ps]"); if (!b) return; const code = b.dataset.ps, v = parseInt(document.querySelector(`[data-pa="${code}"]`).value, 10); if (!(v > 0)) return toast("Enter a valid price."); const { error } = await sb.from("plans").update({ amount_kes: v }).eq("code", code); if (error) return toast(error.message); await log("plan.price", "plan", code, { amount_kes: v }); toast("Price updated."); };
+  dateRows();
   $("grantForm").onsubmit = async (e) => { e.preventDefault(); const { error } = await sb.rpc("admin_grant_subscription", { p_email: $("gEmail").value.trim(), p_days: parseInt($("gDays").value, 10), p_note: $("gNote").value.trim() || null }); if (error) return toast(error.message); toast("Membership granted."); route(); };
 }
 
@@ -481,12 +493,14 @@ async function messagesView() {
   const opts = [...new Map((m.data || []).filter((x) => x.opportunity_id).map((x) => [x.opportunity_id, x.opp_title])).entries()];
   $("view").innerHTML = head("", "", `<button class="btn btn-green" id="nm"><i data-lucide="plus" class="icon"></i> New message</button>`) +
     `<div class="toolbar"><select id="mf"><option value="">All listings</option>${opts.map(([id, t]) => `<option value="${esc(id)}">${esc(t)}</option>`).join("")}</select></div><div class="rows" id="mRows"></div>`;
+  let rg = null;
   const draw = () => {
     const f = $("mf").value, l = (m.data || []).filter((x) => !f || x.opportunity_id === f);
-    $("mRows").innerHTML = l.map((x) => `<div class="r" data-m="${esc(x.id)}" style="cursor:pointer"><div class="grow"><h3>${esc(x.title)}</h3><p>${esc(x.opp_title)}${x.opp_company ? " · " + esc(x.opp_company) : ""} · from ${esc(x.sender_name)} · ${dt(x.created_at)}</p><p>${x.recipient_count} recipient(s) · ${(R[x.id] || { read: 0 }).read} read</p></div><span class="ib"><i data-lucide="eye" class="icon"></i><span>View</span></span></div>`).join("") || empty("No messages sent yet.");
+    $("mRows").innerHTML = l.filter((x) => NiaCal.has(rg, x.created_at)).map((x) => `<div class="r" data-m="${esc(x.id)}" style="cursor:pointer"><div class="grow"><h3>${esc(x.title)}</h3><p>${esc(x.opp_title)}${x.opp_company ? " · " + esc(x.opp_company) : ""} · from ${esc(x.sender_name)} · ${dt(x.created_at)}</p><p>${x.recipient_count} recipient(s) · ${(R[x.id] || { read: 0 }).read} read</p></div><span class="ib"><i data-lucide="eye" class="icon"></i><span>View</span></span></div>`).join("") || empty("No messages sent yet.");
     icons();
   };
-  $("mf").onchange = draw; draw();
+  $("mf").onchange = draw; const dh = document.createElement("div"); dh.className = "toolbar"; $("mRows").before(dh); NiaCal.button(dh, (r) => { rg = r; draw(); });
+  draw();
   $("mRows").onclick = (e) => {
     const r = e.target.closest("[data-m]"); if (!r) return; const x = m.data.find((y) => y.id === r.dataset.m);
     openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>${esc(x.title)}</h2><p class="sub">${esc(x.opp_title)} · from ${esc(x.sender_name)} (${esc(x.sender_role)}) · ${dt(x.created_at)}</p><p style="white-space:pre-wrap;color:var(--ink-2);margin-bottom:1rem">${esc(x.body || "(no message text)")}</p><p class="sub" style="margin:0">${x.recipient_count} recipient(s), ${(R[x.id] || { read: 0 }).read} have read it.</p>`);
@@ -501,4 +515,39 @@ async function messagesView() {
     $("x").onclick = closeModal;
     $("go").onclick = async () => { const t = $("nt").value.trim(), bad = (s) => { const f = $("fm"); f.className = "message error"; f.textContent = s; }; if (!t) return bad("Add a title."); const r = await sb.rpc("send_opportunity_message", { p_opp: $("nl").value, p_title: t, p_body: $("nb").value.trim() || null }); if (r.error) return bad(r.error.message); closeModal(); toast("Sent to " + r.data + " applicant(s)."); route(); };
   };
+}
+
+/* ---------- Date helpers and listing review ---------- */
+function dateRows() {
+  NiaCal.button($("dBar"), (r) => document.querySelectorAll("#view [data-at]").forEach((el) => (el.style.display = NiaCal.has(r, el.dataset.at) ? "" : "none")));
+}
+let chartRun = 0;
+async function drawChart(r) {
+  const run = ++chartRun, counts = {}, end = Date.parse(r.to + "T00:00:00Z");
+  let day = Math.max(Date.parse(r.from + "T00:00:00Z"), end - 365 * 864e5), total = 0;
+  const from = new Date(day).toISOString().slice(0, 10);
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await sb.from("applications").select("created_at").gte("created_at", from + "T00:00:00+03:00").lte("created_at", r.to + "T23:59:59.999+03:00").order("created_at").range(i, i + 999);
+    if (run !== chartRun || !$("ch")) return;
+    if (error) return toast(error.message);
+    data.forEach((a) => { const k = NiaCal.key(a.created_at); counts[k] = (counts[k] || 0) + 1; total++; });
+    if (data.length < 1000) break;
+  }
+  const days = []; for (; day <= end; day += 864e5) { const k = new Date(day).toISOString().slice(0, 10); days.push([k, counts[k] || 0]); }
+  const max = Math.max(1, ...days.map((x) => x[1]));
+  $("ch").innerHTML = days.map(([k, n]) => `<div style="height:${(n / max) * 100}%;flex:1;min-width:0" data-t="${k}: ${n}" title="${k}: ${n}"></div>`).join("");
+  $("chSum").textContent = `${total} applications, ${from} to ${r.to}`;
+}
+function reviewListing(o, E) {
+  const src = /^https?:\/\//i.test(o.source_url || "") ? o.source_url : "";
+  openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>${esc(o.title)}</h2><p class="sub">${esc(o.company)} · posted by ${esc(E[o.employer_id] || "employer")} · ${esc(o.status)}</p>
+    <dl class="dl">${[["Location", o.location], ["Type", o.type], ["Deadline", o.deadline ? dt(o.deadline) : "None"], ["Asks applicants for", (o.required_fields || []).map((k) => fields.find((f) => f.key === k)?.label || k).join(", ") || "Nothing extra"]].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+    <p style="white-space:pre-wrap;margin:1rem 0">${esc(o.description)}</p>${src ? `<p><a href="${esc(src)}" target="_blank" rel="noopener noreferrer">Open source link</a></p>` : ""}
+    ${o.status === "pending" ? `<button class="btn btn-green" id="ok" style="width:100%">Approve and publish</button><button class="btn btn-ghost" id="no" style="width:100%;margin-top:.5rem">Decline</button>` : ""}`);
+  $("x").onclick = closeModal;
+  const set = async (status, action) => {
+    const { error } = await sb.from("opportunities").update({ status }).eq("id", o.id); if (error) return toast(error.message);
+    await log(action, "opportunity", o.id, { title: o.title }); closeModal(); toast(status === "published" ? "Approved." : "Declined."); route();
+  };
+  if ($("ok")) { $("ok").onclick = () => set("published", "opportunity.approve"); $("no").onclick = () => set("closed", "opportunity.decline"); }
 }
