@@ -69,14 +69,16 @@ function show() { document.querySelectorAll(".seg button").forEach((b) => b.clas
 async function loadListings() { const { data } = await sb.from("opportunities").select("*").eq("employer_id", user.id).order("created_at", { ascending: false }); listings = data || []; }
 
 async function showListings() {
-  const [, a] = await Promise.all([loadListings(), sb.from("applications").select("opportunity_id,status")]);
+  const [, a] = await Promise.all([loadListings(), sb.from("applications").select("opportunity_id,status,created_at")]);
   const C = {}; (a.data || []).filter((x) => x.status !== "withdrawn").forEach((x) => (C[x.opportunity_id] = (C[x.opportunity_id] || 0) + 1));
-  $("pane").innerHTML = `<div class="bar" style="justify-content:flex-end"><button class="btn btn-green" id="np"><i data-lucide="plus" class="icon"></i> Post a listing</button></div>
+  const mine = new Set(listings.map((o) => o.id)), late = (a.data || []).filter((x) => mine.has(x.opportunity_id) && x.status !== "withdrawn" && !ST.includes(x.status) && Date.now() - new Date(x.created_at) > 7 * 864e5).length;
+  $("pane").innerHTML = `${late ? `<div class="message error">${late} applicant${late === 1 ? " has" : "s have"} waited over 7 days. Open Applicants and update their status.</div>` : ""}<div class="bar" style="justify-content:flex-end"><button class="btn btn-green" id="np"><i data-lucide="plus" class="icon"></i> Post a listing</button></div>
     <div class="rows">${listings.map((o) => `<div class="r"><div class="grow"><h3>${esc(o.title)}</h3><p>${esc(o.location)} · ${esc(o.type)}${o.deadline ? " · closes " + dt(o.deadline) : ""} · ${C[o.id] || 0} applicant(s)</p></div>${badge(o.status === "published" ? "live" : o.status === "pending" ? "open" : o.status, SL[o.status])}
-      <div class="acts"><button class="ib" data-e="${esc(o.id)}"><i data-lucide="pencil" class="icon"></i><span>Edit</span></button>${o.status !== "closed" ? `<button class="ib" data-c="${esc(o.id)}"><i data-lucide="lock" class="icon"></i><span>Close</span></button>` : ""}<button class="ib d" data-d="${esc(o.id)}"><i data-lucide="trash-2" class="icon"></i><span>Delete</span></button></div></div>`).join("") || `<div class="empty">No listings yet. Post your first one. It goes live after a quick review.</div>`}</div>`;
+      <div class="acts"><button class="ib" data-r="${esc(o.id)}"><i data-lucide="copy" class="icon"></i><span>Reuse</span></button><button class="ib" data-e="${esc(o.id)}"><i data-lucide="pencil" class="icon"></i><span>Edit</span></button>${o.status !== "closed" ? `<button class="ib" data-c="${esc(o.id)}"><i data-lucide="lock" class="icon"></i><span>Close</span></button>` : ""}<button class="ib d" data-d="${esc(o.id)}"><i data-lucide="trash-2" class="icon"></i><span>Delete</span></button></div></div>`).join("") || `<div class="empty">No listings yet. Post your first one. It goes live after a quick review.</div>`}</div>`;
   icons(); $("np").onclick = () => listingForm();
   $("pane").onclick = async (e) => {
-    const b = e.target.closest("button[data-e],button[data-c],button[data-d]"); if (!b) return; const o = listings.find((x) => x.id === (b.dataset.e || b.dataset.c || b.dataset.d));
+    const b = e.target.closest("button[data-r],button[data-e],button[data-c],button[data-d]"); if (!b) return; const o = listings.find((x) => x.id === (b.dataset.r || b.dataset.e || b.dataset.c || b.dataset.d));
+    if (b.dataset.r) return listingForm({ ...o, id: undefined, deadline: null, logo_url: null });
     if (b.dataset.e) return listingForm(o);
     if (b.dataset.c) { const { error } = await sb.from("opportunities").update({ status: "closed" }).eq("id", o.id); if (error) return toast(error.message); toast("Listing closed."); return showListings(); }
     if (await confirmBox("Delete listing?", `"${o.title}" and its applications will be removed.`, "Delete")) { const p = logoPath(o.logo_url); const { error } = await sb.from("opportunities").delete().eq("id", o.id); if (error) return toast(error.message); if (p) sb.storage.from("listing-logos").remove([p]); toast("Deleted."); showListings(); }
@@ -118,7 +120,9 @@ async function showApplicants(sel) {
   const { data: apps } = await sb.from("applications").select("*").eq("opportunity_id", id).neq("status", "withdrawn").order("created_at", { ascending: false });
   const ids = [...new Set((apps || []).map((a) => a.user_id))], pr = ids.length ? (await sb.from("profiles").select("id,full_name,phone,whatsapp,county,institution,course,resume_url").in("id", ids)).data || [] : [], P = Object.fromEntries(pr.map((x) => [x.id, x]));
   $("pane").innerHTML = `<div class="toolbar"><select id="lsel">${listings.map((o) => `<option value="${esc(o.id)}" ${o.id === id ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select>${(apps || []).length ? `<button class="btn btn-primary" id="msgAll"><i data-lucide="mail" class="icon"></i> Message all</button>` : ""}</div>
-    <div class="rows">${(apps || []).map((a) => `<div class="r" data-a="${esc(a.id)}" style="cursor:pointer"><div class="grow"><h3>${esc(P[a.user_id]?.full_name || a.user_email)}</h3><p>${esc(a.user_email)} · applied ${dt(a.created_at)}</p></div>${badge(a.status)}<span class="ib"><i data-lucide="eye" class="icon"></i><span>View</span></span></div>`).join("") || `<div class="empty">No applicants yet for this listing.</div>`}</div>`;
+    ${(apps || []).length ? `<div class="toolbar"><input id="fq" type="search" placeholder="Name, institution, course or county"><select id="fs"><option value="">All statuses</option>${["new", ...ST].map((x) => `<option>${x}</option>`).join("")}</select></div><div class="toolbar"><label><input type="checkbox" id="all"> Select all shown</label><select id="bs"><option value="">Move selected to…</option>${ST.map((x) => `<option>${x}</option>`).join("")}</select><button class="btn btn-ghost btn-sm" id="csv">Export CSV</button></div>` : ""}
+    <div class="rows">${(apps || []).map((a) => `<div class="r" data-a="${esc(a.id)}" style="cursor:pointer"><input type="checkbox" class="pick" aria-label="Select applicant"><div class="grow"><h3>${esc(P[a.user_id]?.full_name || a.user_email)}</h3><p>${esc(a.user_email)} · applied ${dt(a.created_at)}</p></div>${badge(a.status)}<span class="ib"><i data-lucide="eye" class="icon"></i><span>View</span></span></div>`).join("") || `<div class="empty">No applicants yet for this listing.</div>`}</div>`;
+  if ((apps || []).length) applicantTools(apps, P, id);
   const { data: sent } = await sb.from("opportunity_messages").select("id,title,created_at,recipient_count").eq("opportunity_id", id).eq("sender_id", user.id).order("created_at", { ascending: false });
   if ((sent || []).length) $("pane").insertAdjacentHTML("beforeend", `<h3 style="margin:1.5rem 0 .6rem;font-size:1rem">Messages sent</h3><div class="rows">${sent.map((x) => `<div class="r"><div class="grow"><h3>${esc(x.title)}</h3><p>${dt(x.created_at)} · ${x.recipient_count} recipient(s)</p></div></div>`).join("")}</div>`);
   icons(); $("lsel").onchange = () => showApplicants($("lsel").value);
@@ -128,7 +132,7 @@ async function showApplicants(sel) {
     $("x").onclick = closeModal;
     $("go").onclick = async () => { const t = $("mt").value.trim(); if (!t) return fail("fm", "Add a title."); const r = await sb.rpc("send_opportunity_message", { p_opp: id, p_title: t, p_body: $("mb").value.trim() || null }); if (r.error) return fail("fm", r.error.message); closeModal(); toast("Sent to " + r.data + " applicant(s)."); showApplicants(id); };
   };
-  $("pane").onclick = (e) => { const r = e.target.closest("[data-a]"); if (r) detail(apps.find((a) => a.id === r.dataset.a), P[apps.find((a) => a.id === r.dataset.a).user_id] || {}, id); };
+  $("pane").onclick = (e) => { if (e.target.closest("input,select,label")) return; const r = e.target.closest("[data-a]"); if (r) detail(apps.find((a) => a.id === r.dataset.a), P[apps.find((a) => a.id === r.dataset.a).user_id] || {}, id); };
 }
 
 function detail(a, p, lid) {
@@ -142,4 +146,41 @@ function detail(a, p, lid) {
   $("x").onclick = closeModal;
   if (cv) $("cv").onclick = async () => { const w = window.open("", "_blank"), { data, error } = await sb.storage.from("resumes").createSignedUrl(resumePath(cv), 300); if (error) { w && w.close(); return toast("Could not open the CV."); } w.location = data.signedUrl; };
   $("sv").onclick = async () => { const s = $("st").value; if (s === "new") return closeModal(); const { error } = await sb.rpc("employer_set_application_status", { p_id: a.id, p_status: s }); if (error) return toast(error.message); closeModal(); toast("Status updated."); showApplicants(lid); };
+}
+
+// Filtering, bulk status changes and CSV export for the applicant list.
+function applicantTools(apps, P, id) {
+  const rows = [...document.querySelectorAll("#pane [data-a]")], app = (r) => apps.find((a) => String(a.id) === r.dataset.a);
+  const shown = () => rows.filter((r) => r.style.display !== "none"), picked = () => shown().filter((r) => r.querySelector(".pick").checked);
+  const filter = () => {
+    const q = $("fq").value.trim().toLowerCase(), st = $("fs").value;
+    rows.forEach((r) => {
+      const a = app(r), p = P[a.user_id] || {};
+      const hit = [p.full_name, a.user_email, p.institution, p.course, p.county].join(" ").toLowerCase().includes(q);
+      const ok = !st || (st === "new" ? !ST.includes(a.status) : a.status === st);
+      r.style.display = hit && ok ? "" : "none";
+      if (!(hit && ok)) r.querySelector(".pick").checked = false;
+    });
+    $("all").checked = false;
+  };
+  $("fq").oninput = filter; $("fs").onchange = filter;
+  $("all").onchange = () => shown().forEach((r) => (r.querySelector(".pick").checked = $("all").checked));
+  $("bs").onchange = async () => {
+    const status = $("bs").value, list = picked(); $("bs").value = "";
+    if (!status || !list.length) return toast("Select at least one applicant first.");
+    const yes = await confirmBox("Update applicants?", `${list.length} will be marked "${status}" and notified.`, "Update"); closeModal();
+    if (!yes) return;
+    let failed = 0;
+    for (const r of list) { const { error } = await sb.rpc("employer_set_application_status", { p_id: app(r).id, p_status: status }); if (error) failed++; }
+    toast(failed ? `${failed} could not be updated.` : "Updated."); showApplicants(id);
+  };
+  $("csv").onclick = () => {
+    // A leading quote stops spreadsheet apps running applicant text as a formula.
+    const cell = (v) => { let t = String(v ?? ""); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return `"${t.replace(/"/g, '""')}"`; };
+    const list = picked().length ? picked() : shown();
+    const out = [["Name", "Email", "Phone", "County", "Institution", "Course", "Status", "Applied"], ...list.map((r) => { const a = app(r), p = P[a.user_id] || {}; return [p.full_name, a.user_email, p.phone, p.county, p.institution, p.course, a.status, dt(a.created_at)]; })];
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob(["\ufeff" + out.map((x) => x.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+    link.download = "applicants.csv"; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
 }
