@@ -58,6 +58,10 @@ async function overview() {
     `<div class="stats">${st("briefcase", "Open listings", d.opportunities_open, d.opportunities_total + " total")}${st("inbox", "Applications", d.applications_total, d.applications_new + " new, " + d.applications_7d + " this week")}${st("users", "Students", d.students_total, "+" + d.students_7d + " this week")}${st("user-x", "Banned", d.users_banned)}<a class="stat" href="#reports" style="display:block"><div class="l"><i data-lucide="flag" class="icon"></i>Open reports</div><div class="v">${rep.count ?? 0}</div><div class="n">${rep.count ? "Needs review" : "All clear"}</div></a></div>
     <div class="cols"><div class="panel"><h2>Applications, last 14 days</h2><div class="chart">${days.map((x) => `<div style="height:${(x.count / max) * 100}%" data-t="${esc(x.day)}: ${x.count}"></div>`).join("")}</div></div>
     <div class="panel"><h2>Latest applications</h2>${(r.data || []).map((a) => `<p style="font-size:.88rem;margin-bottom:.6rem"><b>${esc(a.opportunities?.title || "Removed listing")}</b><br><span style="color:var(--mute)">${esc(a.user_email)} · ${dt(a.created_at)}</span></p>`).join("") || "<p style='color:var(--mute)'>Nothing yet.</p>"}</div></div>`;
+  const t = await sb.rpc("traction_stats"); if (t.error || !$("view").querySelector(".stats")) return;
+  const m = t.data;
+  $("view").insertAdjacentHTML("beforeend", `<h2 style="margin:1.5rem 0 .6rem">Traction</h2><div class="stats">${st("activity", "Active students", m.active_7d, "last 7 days, " + m.active_30d + " in 30")}${st("inbox", "Applications per listing", m.per_listing ?? "–", "published and closed listings")}${st("clock", "Median response", m.response_hours == null ? "–" : m.response_hours + " h", m.responded + " responses tracked")}${st("award", "Placements", m.placements, "marked by your team")}</div>`);
+  icons();
 }
 
 /* ---------- Opportunities ---------- */
@@ -190,10 +194,10 @@ function appDetail(a, p) {
   <dl class="dl">${rows.map((r) => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join("")}${Object.entries(a.answers || {}).map(([k, v]) => `<dt>${esc(label(k))}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
   ${cv ? `<button class="btn btn-ghost btn-sm" id="cvOpen"><i data-lucide="file-text" class="icon"></i> Open CV</button>` : ""}
   <div class="form-group" style="margin-top:1rem"><label>Status</label><select id="aSt">${(a.status === "withdrawn" ? [...ST, "withdrawn"] : ST).map((s) => `<option ${a.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
-  <div class="form-group"><label>Private notes</label><textarea id="aNote" rows="3">${esc(a.admin_notes)}</textarea></div><button class="btn btn-submit" id="aSave">Save</button>`);
+  <div class="form-group"><label>Private notes</label><textarea id="aNote" rows="3">${esc(a.admin_notes)}</textarea></div><div class="form-group"><label style="font-weight:500"><input type="checkbox" id="aPlaced" ${a.placed_at ? "checked" : ""}> Student got the place</label></div><button class="btn btn-submit" id="aSave">Save</button>`);
   $("x").onclick = closeModal;
   if (cv) $("cvOpen").onclick = async () => { const w = window.open("", "_blank"), { data, error } = await sb.storage.from("resumes").createSignedUrl(resumePath(cv), 300); if (error) { w && w.close(); return toast("Could not open CV."); } w.location = data.signedUrl; };
-  $("aSave").onclick = async () => { const { error } = await sb.from("applications").update({ status: $("aSt").value, admin_notes: $("aNote").value.trim() || null }).eq("id", a.id); if (error) return toast(error.message); await log("application.update", "application", a.id, { status: $("aSt").value }); closeModal(); toast("Saved."); route(); };
+  $("aSave").onclick = async () => { const { error } = await sb.from("applications").update({ status: $("aSt").value, admin_notes: $("aNote").value.trim() || null, placed_at: $("aPlaced").checked ? a.placed_at || new Date().toISOString() : null }).eq("id", a.id); if (error) return toast(error.message); await log("application.update", "application", a.id, { status: $("aSt").value }); closeModal(); toast("Saved."); route(); };
 }
 
 /* ---------- Users ---------- */

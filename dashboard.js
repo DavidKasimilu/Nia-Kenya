@@ -219,3 +219,6 @@ document.addEventListener("click", (e) => {
   const link = new URL("listing.html?id=" + encodeURIComponent(o.id), location.href).href;
   window.open("https://wa.me/?text=" + encodeURIComponent(`${o.title} at ${o.company}\n${link}`), "_blank", "noopener");
 });
+
+// Records one visit per student per day, for the admin traction figures.
+if (sb) sb.auth.getSession().then(({ data }) => data.session && sb.rpc("touch_activity").then(() => {}));
