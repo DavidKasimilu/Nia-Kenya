@@ -122,13 +122,15 @@ function oppForm(o = {}) {
   <div class="form-group"><label>Status</label><select name="status">${["published", "draft", "closed"].map((t) => `<option ${(o.status || "published") === t ? "selected" : ""}>${t}</option>`).join("")}</select></div></div>
   <div class="form-group"><label>Application deadline (optional)</label><input type="date" name="deadline" value="${o.deadline ? new Date(o.deadline).toLocaleDateString("en-CA") : ""}"></div>
   <div class="form-group"><label>Logo or icon (optional)</label>${o.logo_url ? `<div style="display:flex;align-items:center;gap:.7rem;margin-bottom:.4rem"><img src="${esc(o.logo_url)}" alt="" style="width:44px;height:44px;object-fit:contain;border:1px solid var(--line);border-radius:10px"><label style="font-weight:500;font-size:.88rem"><input type="checkbox" name="rmlogo"> Remove logo</label></div>` : ""}<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"><small style="color:var(--mute)">PNG, JPG or WebP, up to 1 MB. If empty, a default icon for the listing type is shown.</small></div>
+  <div class="form-group"><label>Source link (where you verified it)</label><input type="url" name="source_url" placeholder="https://" value="${esc(o.source_url)}"></div>
+  <div class="form-group"><label style="font-weight:500"><input type="checkbox" name="verified" ${o.verified_at ? "checked" : ""}> I checked this listing against the source</label></div>
   <div class="form-group"><label>Description</label><textarea name="description" rows="5" required>${esc(o.description)}</textarea></div>
   <div class="form-group"><label>Details to collect from applicants</label><div class="checks2">${fields.filter((f) => f.active).map((f) => `<label><input type="checkbox" name="rf" value="${esc(f.key)}" ${req.has(f.key) ? "checked" : ""}> ${esc(f.label)}</label>`).join("")}</div></div>
   <button class="btn btn-submit" id="sv">${o.id ? "Save changes" : "Publish listing"}</button></form>`);
   $("x").onclick = closeModal;
   $("of").onsubmit = async (e) => {
     e.preventDefault(); const f = new FormData(e.target), dl = f.get("deadline");
-    const row = { title: f.get("title").trim(), company: f.get("company").trim(), location: f.get("location").trim(), type: f.get("type"), status: f.get("status"), description: f.get("description").trim(), deadline: dl ? new Date(dl + "T23:59:59+03:00").toISOString() : null, required_fields: f.getAll("rf") };
+    const row = { title: f.get("title").trim(), company: f.get("company").trim(), location: f.get("location").trim(), type: f.get("type"), status: f.get("status"), description: f.get("description").trim(), deadline: dl ? new Date(dl + "T23:59:59+03:00").toISOString() : null, required_fields: f.getAll("rf"), source_url: f.get("source_url").trim() || null, verified_at: f.get("verified") ? o.verified_at || new Date().toISOString() : null };
     $("sv").disabled = true;
     const file = f.get("logo"), bad = (t) => { const m = $("fm"); m.className = "message error"; m.textContent = t; $("sv").disabled = false; };
     if (file && file.size) {

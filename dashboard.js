@@ -75,6 +75,7 @@ async function loadFeed(reset) {
   const from = state.items.length;
   let q = sb.from("opportunities").select("*", { count: "exact" }).order("featured", { ascending: false }).order("created_at", { ascending: false }).range(from, from + PAGE - 1);
   if (state.type === "Saved") q = q.in("id", state.saved.size ? [...state.saved] : [NONE]); else if (state.type !== "All") q = q.ilike("type", state.type);
+  if (state.type !== "Saved") q = q.or(`deadline.is.null,deadline.gt.${new Date().toISOString()}`);
   const s = clean($("searchInput").value), l = clean($("locationFilterInput").value);
   if (s) q = q.or(`title.ilike.%${s}%,company.ilike.%${s}%`);
   if (l) q = q.ilike("location", `%${l}%`);
@@ -94,8 +95,9 @@ function card(o) {
   const done = state.applied.has(o.id), open = isOpen(o), sv = state.saved.has(o.id);
   const btn = done ? `<span class="badge"><i data-lucide="check" class="icon"></i> Applied</span>` : open ? `<button class="btn btn-primary" data-apply="${esc(o.id)}">Apply <i data-lucide="arrow-right" class="icon"></i></button>` : `<span class="badge gray">Closed</span>`;
   return `<article class="job"><div class="job-top">${coHtml(o)}<div><h3>${esc(o.title)}</h3><div class="company">${esc(o.company)}</div></div>
-  <div class="tools"><button class="tool${sv ? " on" : ""}" data-save="${esc(o.id)}" aria-label="${sv ? "Remove from saved" : "Save listing"}" title="${sv ? "Saved" : "Save"}"><i data-lucide="bookmark" class="icon"></i></button><button class="tool" data-report="${esc(o.id)}" aria-label="Report listing" title="Report"><i data-lucide="flag" class="icon"></i></button></div></div>
+  <div class="tools"><button class="tool${sv ? " on" : ""}" data-save="${esc(o.id)}" aria-label="${sv ? "Remove from saved" : "Save listing"}" title="${sv ? "Saved" : "Save"}"><i data-lucide="bookmark" class="icon"></i></button><button class="tool" data-share="${esc(o.id)}" aria-label="Share on WhatsApp" title="Share on WhatsApp"><i data-lucide="share-2" class="icon"></i></button><button class="tool" data-report="${esc(o.id)}" aria-label="Report listing" title="Report"><i data-lucide="flag" class="icon"></i></button></div></div>
   <div class="meta"><span><i data-lucide="map-pin" class="icon"></i>${esc(o.location)}</span><span><i data-lucide="tag" class="icon"></i>${esc(o.type)}</span><span><i data-lucide="clock" class="icon"></i>${ago(o.created_at)}</span>${o.deadline ? `<span><i data-lucide="calendar" class="icon"></i>Closes ${new Date(o.deadline).toLocaleDateString("en-KE", { day: "numeric", month: "short" })}</span>` : ""}</div>
+  ${o.verified_at ? `<div style="margin:.4rem 0"><span class="badge"><i data-lucide="badge-check" class="icon"></i> Verified ${new Date(o.verified_at).toLocaleDateString("en-KE", { day: "numeric", month: "short" })}</span>${/^https?:\/\//i.test(o.source_url || "") ? ` <a href="${esc(o.source_url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;font-size:.85rem">Source</a>` : ""}</div>` : ""}
   <p class="desc">${esc(o.description)}</p><div class="job-foot"><span style="display:flex;gap:.4rem;flex-wrap:wrap"><span class="badge gray">${esc(o.type)}</span>${o.featured ? `<span class="badge"><i data-lucide="star" class="icon"></i> Featured</span>` : ""}</span>${btn}</div></article>`;
 }
 
@@ -210,3 +212,10 @@ function renderAlertForm(pre) {
   };
 }
 
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-share]"); if (!b) return;
+  const o = state.items.find((x) => String(x.id) === b.dataset.share); if (!o) return;
+  const link = new URL("listing.html?id=" + encodeURIComponent(o.id), location.href).href;
+  window.open("https://wa.me/?text=" + encodeURIComponent(`${o.title} at ${o.company}\n${link}`), "_blank", "noopener");
+});

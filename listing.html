@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opportunity | Nia</title>
+<link rel="stylesheet" href="base.css">
+<style>body{margin:0;font-family:system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:1.5rem}#d{white-space:pre-wrap;line-height:1.6}</style>
+</head>
+<body>
+<main>
+  <a href="index.html"><img src="assets/images/logo1-tight.png" alt="Nia" height="40"></a>
+  <h1 id="t">Loading…</h1><p id="m"></p><p id="v"></p><div id="d"></div>
+  <p><a class="btn btn-primary" href="index.html">Sign in or join free to apply</a></p>
+  <p><a id="w" target="_blank" rel="noopener">Share on WhatsApp</a></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(async () => {
+  const $ = (id) => document.getElementById(id), day = (x) => new Date(x).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" });
+  const sb = window.supabase.createClient("https://nia-gateway.davidkasimilu71.workers.dev", "cf-worker-edge-managed", { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  const { data: o, error } = await sb.rpc("public_listing", { p_id: new URLSearchParams(location.search).get("id") || "" });
+  if (error || !o) { $("t").textContent = error ? "Could not load this listing. Please refresh." : "This listing is closed or unavailable."; $("w").remove(); return; }
+  document.title = o.title + " | Nia";
+  $("t").textContent = o.title;
+  $("m").textContent = [o.company, o.location, o.type, o.deadline && "Closes " + day(o.deadline)].filter(Boolean).join(" · ");
+  $("d").textContent = o.description;
+  if (o.verified_at) {
+    $("v").textContent = "✓ Verified by Nia on " + day(o.verified_at) + " ";
+    if (/^https?:\/\//i.test(o.source_url || "")) { const a = document.createElement("a"); a.href = o.source_url; a.textContent = "View source"; a.rel = "noopener noreferrer"; a.target = "_blank"; $("v").append(a); }
+  }
+  $("w").href = "https://wa.me/?text=" + encodeURIComponent(o.title + " at " + o.company + "\n" + location.href);
+})();
+</script>
+</body>
+</html>
