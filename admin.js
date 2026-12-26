@@ -30,42 +30,35 @@ document.addEventListener("DOMContentLoaded", async () => {
   me = session.user;
   const { data: p } = await sb.from("profiles").select("role,status").eq("id", me.id).maybeSingle();
   if (!["admin", "moderator"].includes(p?.role) || p.status === "banned") return (location.href = "dashboard.html");
-  isAdmin = p.role === "admin"; buildNav();
+  isAdmin = p.role === "admin";
   $("logoutBtn").onclick = async () => { await sb.auth.signOut(); location.href = "index.html"; };
+  await mfaGate(); await probeDb(); await loadModules(); buildNav();
   $("modal").onclick = (e) => { if (e.target === $("modal")) closeModal(); };
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeModal();
+    if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && $("modal").classList.contains("hidden")) { e.preventDefault(); openSearch(); }
+  });
   const f = await sb.from("application_fields").select("*").order("sort_order"); fields = f.data || [];
   window.addEventListener("hashchange", route); route();
 });
 
-const views = { messages: messagesView, employers: employersView, programs: programsView, affiliates: affiliatesView, billing: billingView, reports: reportsView, fields: fieldsView, overview, opportunities, applications, users, avatars, announcements, audit };
+const views = { messages: messagesView, employers: employersView, programs: programsView, affiliates: affiliatesView, billing: billingView, reports: reportsView, opportunities, applications, users, announcements };
+const TITLES = { audit: "Audit log", opportunities: "Listings", applications: "Applicants", person: "Profile" };
+const ADMIN_ONLY = ["employers", "programs", "affiliates", "billing", "announcements", "audit"];
+const hashParts = () => location.hash.slice(1).split("/");
 async function route() {
-  let v = views[location.hash.slice(1)] ? location.hash.slice(1) : "overview";
-  if (!isAdmin && ["employers", "programs", "affiliates", "billing", "fields", "avatars", "announcements", "audit"].includes(v)) v = "overview";
-  document.querySelectorAll("#nav a[data-v]").forEach((a) => a.classList.toggle("on", a.dataset.v === v));
-  document.querySelectorAll("#nav .grp").forEach((b) => b.classList.toggle("on", GROUPS.find((x) => x.id === b.dataset.g).items.some((i) => i[0] === v))); closePop();
-  $("moreNav")?.classList.toggle("on", !["overview", "opportunities", "applications", "users", "avatars"].includes(v));
-  $("view").onclick = null; $("view").innerHTML = empty("Loading…");
-  try { await views[v](); } catch (e) { $("view").innerHTML = empty("Something went wrong: " + e.message); }
-  $("view").insertAdjacentHTML("afterbegin", `<div class="page-bar"><h1>${esc({ fields: "Applicant details", audit: "Audit log", opportunities: "Listings", applications: "Applicants" }[v] || v[0].toUpperCase() + v.slice(1))}</h1><button class="rfb" id="rf" aria-label="Refresh" title="Refresh"><i data-lucide="refresh-cw" class="icon"></i></button></div>`);
-  $("rf").onclick = (e) => { e.stopPropagation(); e.currentTarget.disabled = true; route(); }; icons();
-  icons(); window.scrollTo(0, 0);
-}
-
-/* ---------- Overview ---------- */
-async function overview() {
-  const [s, r, rep] = await Promise.all([sb.rpc("admin_dashboard_stats"), sb.from("applications").select("id,user_email,created_at,opportunities(title)").order("created_at", { ascending: false }).limit(6), sb.from("listing_reports").select("id", { count: "exact", head: true }).eq("status", "open")]);
-  if (s.error) throw s.error; const d = s.data;
-  const st = (i, l, v, n) => `<div class="stat"><div class="l"><i data-lucide="${i}" class="icon"></i>${l}</div><div class="v">${v}</div><div class="n">${n || "&nbsp;"}</div></div>`;
-  $("view").innerHTML = head("Overview", "How Nia is doing right now.") +
-    `<div class="stats">${st("briefcase", "Open listings", d.opportunities_open, d.opportunities_total + " total")}${st("inbox", "Applications", d.applications_total, d.applications_new + " new, " + d.applications_7d + " this week")}${st("users", "Students", d.students_total, "+" + d.students_7d + " this week")}${st("user-x", "Banned", d.users_banned)}<a class="stat" href="#reports" style="display:block"><div class="l"><i data-lucide="flag" class="icon"></i>Open reports</div><div class="v">${rep.count ?? 0}</div><div class="n">${rep.count ? "Needs review" : "All clear"}</div></a></div>
-    <div class="cols"><div class="panel"><h2>Applications</h2><div id="chBar"></div><p id="chSum" style="font-size:.85rem;color:var(--mute)"></p><div class="chart" id="ch" style="gap:2px"></div></div>
-    <div class="panel"><h2>Latest applications</h2>${(r.data || []).map((a) => `<p style="font-size:.88rem;margin-bottom:.6rem"><b>${esc(a.opportunities?.title || "Removed listing")}</b><br><span style="color:var(--mute)">${esc(a.user_email)} · ${dt(a.created_at)}</span></p>`).join("") || "<p style='color:var(--mute)'>Nothing yet.</p>"}</div></div>`;
-  NiaCal.button($("chBar"), (r) => drawChart(r || NiaCal.last(30)), NiaCal.last(30)); drawChart(NiaCal.last(30));
-  const t = await sb.rpc("traction_stats"); if (t.error || !$("view").querySelector(".stats")) return;
-  const m = t.data;
-  $("view").insertAdjacentHTML("beforeend", `<h2 style="margin:1.5rem 0 .6rem">Traction</h2><div class="stats">${st("activity", "Active students", m.active_7d, "last 7 days, " + m.active_30d + " in 30")}${st("inbox", "Applications per listing", m.per_listing ?? "–", "published and closed listings")}${st("clock", "Median response", m.response_hours == null ? "–" : m.response_hours + " h", m.responded + " responses tracked")}${st("award", "Placements", m.placements, "marked by your team")}</div>`);
-  icons();
+  let [v, arg] = hashParts();
+  if (v === "avatars" || v === "fields") [v, arg] = ["settings", v];
+  if (!views[v] || (!isAdmin && ADMIN_ONLY.includes(v))) v = "overview";
+  const at = v === "person" ? "users" : v;
+  document.querySelectorAll("#nav a[data-v]").forEach((a) => a.classList.toggle("on", a.dataset.v === at)); closePop();
+  $("moreNav")?.classList.toggle("on", !["overview", "opportunities", "applications", "users"].includes(at));
+  closeModal(); $("view").onclick = null; $("view").onchange = null; $("view").innerHTML = empty("Loading…");
+  try { await views[v](arg); } catch (e) { $("view").innerHTML = empty("Something went wrong: " + e.message); }
+  $("view").insertAdjacentHTML("afterbegin", `<div class="page-bar"><h1>${esc(TITLES[v] || v[0].toUpperCase() + v.slice(1))}</h1><div class="pb-r"><button class="rfb m-search" data-search aria-label="Search" title="Search"><i data-lucide="search" class="icon"></i></button><button class="rfb" id="rf" aria-label="Refresh" title="Refresh"><i data-lucide="refresh-cw" class="icon"></i></button></div></div>`);
+  $("rf").onclick = (e) => { e.stopPropagation(); e.currentTarget.disabled = true; route(); };
+  $("view").querySelector("[data-search]").onclick = (e) => { e.stopPropagation(); openSearch(); };
+  icons(); window.scrollTo(0, 0); refreshBadges();
 }
 
 /* ---------- Opportunities ---------- */
@@ -76,54 +69,89 @@ async function dropLogos(list, remaining) {
   if (paths.length) await sb.storage.from("listing-logos").remove([...new Set(paths)]);
 }
 async function opportunities() {
-  const [o, st, epr] = await Promise.all([sb.from("opportunities").select("*").order("created_at", { ascending: false }), sb.rpc("admin_listing_stats"), sb.from("employer_profiles").select("user_id,org_name")]);
+  const [o, st, epr, rv] = await Promise.all([sb.from("opportunities").select("*").order("created_at", { ascending: false }), sb.rpc("admin_listing_stats"), sb.from("employer_profiles").select("user_id,org_name"), loadReviews()]);
   if (o.error) throw o.error;
   const data = o.data || [], S = Object.fromEntries((st.data || []).map((x) => [x.opportunity_id, x])), sel = new Set(), E = Object.fromEntries((epr.data || []).map((e) => [e.user_id, e.org_name])); let lim = 25, rg = null;
-  const shown = () => { const q = $("oQ").value.toLowerCase(), st = $("oSt").value, ty = $("oTy").value; return data.filter((x) => (!q || (x.title + " " + x.company + " " + x.location).toLowerCase().includes(q)) && (!st || x.status === st) && (!ty || x.type === ty) && NiaCal.has(rg, x.created_at)); };
-  const btn = (k, id, icon, label, cls = "") => `<button class="ib ${cls}" data-${k}="${esc(id)}"><i data-lucide="${icon}" class="icon"></i><span>${label}</span></button>`;
-  const row = (x) => { const s = S[x.id] || {}, pub = x.status === "published"; return `<div class="r"><input type="checkbox" class="ck" data-k="${esc(x.id)}" ${sel.has(x.id) ? "checked" : ""} aria-label="Select listing"><div class="grow"><h3>${esc(x.title)}</h3>${x.employer_id ? btn("view", x.id, "eye", x.status === "pending" ? "View and approve" : "View") : ""}<p>${esc(x.company)} · ${esc(x.location)} · ${esc(x.type)}${x.deadline ? " · closes " + dt(x.deadline) : ""}${x.employer_id && E[x.employer_id] ? " · by " + esc(E[x.employer_id]) : ""}${x.featured ? " · ★ featured" : ""}</p><p>${s.applicants ?? 0} applicants · ${s.saves ?? 0} saved${s.open_reports ? ` · <b style="color:var(--red)">${s.open_reports} open report(s)</b>` : ""}</p></div>${badge(x.status)}<div class="acts">${btn("e", x.id, "pencil", "Edit")}${btn("t", x.id, pub ? "lock" : "send", pub ? "Close" : x.status === "pending" ? "Approve" : "Publish")}${isAdmin ? btn("f", x.id, "star", x.featured ? "Unfeature" : "Feature") : ""}${btn("c", x.id, "copy", "Duplicate")}${s.applicants ? btn("m", x.id, "mail", "Message") : ""}${isAdmin ? btn("d", x.id, "trash-2", "Delete", "d") : ""}</div></div>`; };
-  function bar() { $("bulk").style.display = sel.size ? "flex" : "none"; $("bulkN").textContent = sel.size + " selected"; }
-  function draw() { $("oRows").innerHTML = (shown().slice(0, lim).map(row).join("") || empty("No listings match.")) + (shown().length > lim ? `<button class="btn btn-ghost" id="oMore">Show more (${shown().length - lim} left)</button>` : ""); icons(); if ($("oMore")) $("oMore").onclick = () => { lim += 25; draw(); }; bar(); }
+  const state = (x) => (x.archived_at ? "archived" : x.status === "closed" && rv[x.id] ? "declined" : x.status);
+  const pending = () => data.filter((x) => x.status === "pending").reverse();
+  const shown = () => { const q = $("oQ").value.toLowerCase(), want = $("oSt").value, ty = $("oTy").value; return data.filter((x) => (!q || (x.title + " " + x.company + " " + x.location).toLowerCase().includes(q)) && (want ? state(x) === want : !x.archived_at) && (!ty || x.type === ty) && NiaCal.has(rg, x.created_at)); };
+  const row = (x) => { const s = S[x.id] || {}; return `<div class="tr" data-open="${esc(x.id)}"><input type="checkbox" class="ck" data-k="${esc(x.id)}" ${sel.has(x.id) ? "checked" : ""} aria-label="Select listing"><div class="c-main"><h3>${x.featured ? "★ " : ""}${esc(x.title)}</h3><p>${esc(x.company)} · ${esc(x.location)} · ${esc(x.type)}${x.employer_id && E[x.employer_id] ? " · by " + esc(E[x.employer_id]) : ""}</p>${s.open_reports ? `<p class="flag">${s.open_reports} open report(s)</p>` : ""}</div><div data-l="Applicants">${s.applicants ?? 0}</div><div data-l="Closes">${x.deadline ? dt(x.deadline) : "No date"}</div><div>${badge(state(x))}</div><div class="c-acts">${x.status === "pending" ? `<button class="btn btn-green btn-sm" data-review="${esc(x.id)}">Review</button>` : `<button class="ib" data-e="${esc(x.id)}" title="Edit" aria-label="Edit"><i data-lucide="pencil" class="icon"></i></button>`}<button class="ib" data-more="${esc(x.id)}" title="More actions" aria-label="More actions"><i data-lucide="more-horizontal" class="icon"></i></button></div></div>`; };
+  function bar() { $("bulk").style.display = sel.size ? "flex" : "none"; $("bulkN").textContent = sel.size + " selected"; const arch = $("oSt").value === "archived"; $("bulk").querySelectorAll("[data-live]").forEach((b) => (b.hidden = arch)); $("bulk").querySelectorAll("[data-arch]").forEach((b) => (b.hidden = !arch)); }
+  function draw() {
+    const l = shown(), n = pending().length;
+    $("oQueue").innerHTML = n ? `<div class="notice-bar"><b>${n} listing${n === 1 ? "" : "s"} waiting for approval</b><button class="btn btn-green btn-sm" id="oReview">Review queue</button></div>` : "";
+    $("oRows").innerHTML = l.length ? `<div class="tbl t-opp"><div class="th"><span></span><span>Listing</span><span>Applicants</span><span>Closes</span><span>Status</span><span></span></div>${l.slice(0, lim).map(row).join("")}</div>` + (l.length > lim ? `<button class="btn btn-ghost" id="oMore">Show more (${l.length - lim} left)</button>` : "") : empty("No listings match.");
+    icons(); if ($("oMore")) $("oMore").onclick = () => { lim += 25; draw(); }; if ($("oReview")) $("oReview").onclick = () => reviewQueue(pending(), E); bar();
+  }
+  const statuses = ["pending", "published", "draft", "closed", ...(DB.reviews ? ["declined"] : []), ...(DB.archive ? ["archived"] : [])];
   $("view").innerHTML = head("", "", `<button class="btn btn-green" id="newOpp"><i data-lucide="plus" class="icon"></i> New listing</button>`) +
-    `<div class="toolbar" id="oBar"><input id="oQ" placeholder="Search title, company or location"><select id="oSt"><option value="">All statuses</option><option>pending</option><option>published</option><option>draft</option><option>closed</option></select><select id="oTy"><option value="">All types</option><option>Job</option><option>Internship</option><option>Attachment</option></select></div><div class="toolbar" id="bulk" style="display:none;align-items:center"><b id="bulkN"></b><button class="btn btn-ghost" data-bulk="published">Publish</button><button class="btn btn-ghost" data-bulk="closed">Close</button>${isAdmin ? `<button class="btn btn-ghost" data-bulk="delete" style="color:var(--red)">Delete</button>` : ""}<button class="btn btn-ghost" data-bulk="all">Select all</button><button class="btn btn-ghost" data-bulk="clear">Clear</button></div><div class="rows" id="oRows"></div>`;
+    `<div id="oQueue"></div><div class="toolbar" id="oBar"><input id="oQ" placeholder="Search title, company or location" value="${esc(preset.q || "")}"><select id="oSt"><option value="">All statuses</option>${statuses.map((x) => `<option>${x}</option>`).join("")}</select><select id="oTy"><option value="">All types</option><option>Job</option><option>Internship</option><option>Attachment</option></select></div><div class="toolbar" id="bulk" style="display:none;align-items:center"><b id="bulkN"></b><button class="btn btn-ghost" data-live data-bulk="published">Publish</button><button class="btn btn-ghost" data-live data-bulk="closed">Close</button>${isAdmin ? (DB.archive ? `<button class="btn btn-ghost" data-live data-bulk="archive">Archive</button><button class="btn btn-ghost" data-arch data-bulk="restore">Restore</button><button class="btn btn-ghost" data-arch data-bulk="delete" style="color:var(--red)">Delete…</button>` : `<button class="btn btn-ghost" data-bulk="delete" style="color:var(--red)">Delete…</button>`) : ""}<button class="btn btn-ghost" data-bulk="all">Select all</button><button class="btn btn-ghost" data-bulk="clear">Clear</button></div><div id="oRows"></div>`;
+  preset = {};
   const refilter = () => { sel.clear(); lim = 25; draw(); };
   ["oQ", "oSt", "oTy"].forEach((i) => ($(i).oninput = refilter)); NiaCal.button($("oBar"), (r) => { rg = r; refilter(); });
   draw(); $("newOpp").onclick = () => oppForm();
+
+  // Each change can be undone from the message that confirms it.
+  async function change(x, patch, action, done) {
+    const before = Object.fromEntries(Object.keys(patch).map((k) => [k, x[k]]));
+    const { error } = await sb.from("opportunities").update(patch).eq("id", x.id); if (error) return toast(error.message);
+    if (patch.status === "published") await clearReviews([x.id]);
+    await log(action, "opportunity", x.id, { title: x.title }); await route();
+    undoToast(done, async () => { const u = await sb.from("opportunities").update(before).eq("id", x.id); if (u.error) return toast(u.error.message); await log("undo." + action, "opportunity", x.id, { title: x.title }); route(); });
+  }
+  async function remove(x) {
+    if (!(await confirmBox("Delete listing for good?", `"${x.title}" and all its applications will be removed. This cannot be undone.`, "Delete"))) return;
+    await dropLogos([x], data.filter((y) => y.id !== x.id));
+    const { error } = await sb.from("opportunities").delete().eq("id", x.id); if (error) return toast(error.message);
+    await log("opportunity.delete", "opportunity", x.id, { title: x.title }); toast("Deleted."); route();
+  }
+  function menu(btn, x) {
+    const s = S[x.id] || {}, items = [["eye", "Preview", () => previewListing(x, E)], ["pencil", "Edit", () => oppForm(x)]];
+    if (x.archived_at) { if (isAdmin) items.push(["archive-restore", "Restore", () => change(x, { archived_at: null }, "opportunity.restore", "Listing restored as closed.")], ["trash-2", "Delete…", () => remove(x), true]); }
+    else {
+      if (x.status === "published") items.push(["lock", "Close", () => change(x, { status: "closed" }, "opportunity.closed", "Listing closed.")]);
+      else items.push(["send", "Publish", () => change(x, { status: "published" }, "opportunity.published", "Listing published.")]);
+      if (isAdmin) items.push(["star", x.featured ? "Remove feature" : "Feature", () => change(x, { featured: !x.featured }, x.featured ? "opportunity.unfeature" : "opportunity.feature", x.featured ? "No longer featured." : "Listing featured.")]);
+      items.push(["copy", "Duplicate", () => oppForm({ ...x, id: undefined, created_at: undefined, archived_at: undefined, title: "Copy of " + x.title, status: "draft" })]);
+      if (s.applicants) items.push(["mail", "Message applicants", () => messageApplicants(x, s.applicants)]);
+      if (isAdmin) items.push(DB.archive ? ["archive", "Archive", () => change(x, { status: "closed", archived_at: new Date().toISOString() }, "opportunity.archive", "Listing archived.")] : ["trash-2", "Delete…", () => remove(x), true]);
+    }
+    if (x.employer_id) items.push(["building-2", "Employer profile", () => (location.hash = "person/" + x.employer_id)]);
+    rowMenu(btn, items);
+  }
+
   $("view").onchange = (e) => { const c = e.target.closest(".ck"); if (!c) return; c.checked ? sel.add(c.dataset.k) : sel.delete(c.dataset.k); bar(); };
   $("view").onclick = async (e) => {
-    const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+    const b = e.target.closest("button"), find = (id) => data.find((y) => String(y.id) === id);
+    if (!b) { const r = e.target.closest("[data-open]"); if (r && !e.target.closest("input")) previewListing(find(r.dataset.open), E); return; }
+    const d = b.dataset;
     if (d.bulk) {
       const ids = [...sel];
       if (d.bulk === "all") { shown().forEach((x) => sel.add(x.id)); return draw(); }
       if (d.bulk === "clear") { sel.clear(); return draw(); }
       if (!ids.length) return;
       if (d.bulk === "delete") {
-        if (!(await confirmBox("Delete " + ids.length + " listing(s)?", "Their applications will be removed too.", "Delete"))) return;
+        if (!(await confirmBox("Delete " + ids.length + " listing(s) for good?", "Their applications will be removed too. This cannot be undone.", "Delete"))) return;
         await dropLogos(data.filter((x) => sel.has(x.id)), data.filter((x) => !sel.has(x.id)));
         const { error } = await sb.from("opportunities").delete().in("id", ids); if (error) return toast(error.message);
         await log("opportunity.bulk_delete", "opportunity", "", { count: ids.length }); toast("Deleted."); return route();
       }
-      const { error } = await sb.from("opportunities").update({ status: d.bulk }).in("id", ids); if (error) return toast(error.message);
+      const patch = { published: { status: "published" }, closed: { status: "closed" }, archive: { status: "closed", archived_at: new Date().toISOString() }, restore: { archived_at: null } }[d.bulk];
+      const word = { published: "Publish", closed: "Close", archive: "Archive", restore: "Restore" }[d.bulk];
+      if (!(await confirmBox(word + " " + ids.length + " listing(s)?", d.bulk === "published" ? "Students will see them straight away." : "You can change them back later.", word))) return;
+      const { error } = await sb.from("opportunities").update(patch).in("id", ids); if (error) return toast(error.message);
+      if (d.bulk === "published") await clearReviews(ids);
       await log("opportunity.bulk_" + d.bulk, "opportunity", "", { count: ids.length }); toast("Done."); return route();
     }
-    if (d.view) return reviewListing(data.find((y) => String(y.id) === d.view), E);
-    const x = data.find((y) => y.id === (d.e || d.t || d.c || d.m || d.d || d.f)); if (!x) return;
-    if (d.f) { const { error } = await sb.from("opportunities").update({ featured: !x.featured }).eq("id", x.id); if (error) return toast(error.message); await log(x.featured ? "opportunity.unfeature" : "opportunity.feature", "opportunity", x.id, { title: x.title }); return route(); }
-    if (d.e) return oppForm(x);
-    if (d.c) return oppForm({ ...x, id: undefined, created_at: undefined, title: "Copy of " + x.title, status: "draft" });
-    if (d.t) { const ns = x.status === "published" ? "closed" : "published"; const { error } = await sb.from("opportunities").update({ status: ns }).eq("id", x.id); if (error) return toast(error.message); await log("opportunity." + ns, "opportunity", x.id, { title: x.title }); toast("Listing " + ns + "."); return route(); }
-    if (d.m) {
-      openModal(`<button class="close-btn" id="mx"><i data-lucide="x" class="icon"></i></button><h2>Message applicants</h2><p class="sub">${esc(x.title)}: ${S[x.id]?.applicants ?? 0} applicant(s) will see this in their notifications.</p><div id="fm" class="message hidden"></div><div class="form-group"><label>Title</label><input id="mT" maxlength="120"></div><div class="form-group"><label>Message</label><textarea id="mB" rows="4" maxlength="500"></textarea></div><button class="btn btn-submit" id="mGo">Send</button>`);
-      $("mx").onclick = closeModal;
-      $("mGo").onclick = async () => { const t = $("mT").value.trim(), fail = (s) => { const m = $("fm"); m.className = "message error"; m.textContent = s; }; if (!t) return fail("Add a title."); const r = await sb.rpc("send_opportunity_message", { p_opp: x.id, p_title: t, p_body: $("mB").value.trim() || null }); if (r.error) return fail(r.error.message); closeModal(); toast("Sent to " + r.data + " applicant(s)."); };
-      return;
-    }
-    if (d.d && (await confirmBox("Delete listing?", `"${x.title}" and all its applications will be removed.`, "Delete"))) {
-      await dropLogos([x], data.filter((y) => y.id !== x.id));
-      const { error } = await sb.from("opportunities").delete().eq("id", x.id); if (error) return toast(error.message);
-      await log("opportunity.delete", "opportunity", x.id, { title: x.title }); toast("Deleted."); route();
-    }
+    if (d.review) return reviewQueue(pending(), E, d.review);
+    if (d.e) return oppForm(find(d.e));
+    if (d.more) { e.stopPropagation(); return menu(b, find(d.more)); }
   };
+}
+function messageApplicants(x, n) {
+  openModal(`<button class="close-btn" id="mx"><i data-lucide="x" class="icon"></i></button><h2>Message applicants</h2><p class="sub">${esc(x.title)}: ${n} applicant(s) will see this in their notifications.</p><div id="fm" class="message hidden"></div><div class="form-group"><label>Title</label><input id="mT" maxlength="120"></div><div class="form-group"><label>Message</label><textarea id="mB" rows="4" maxlength="500"></textarea></div><button class="btn btn-submit" id="mGo">Send</button>`);
+  $("mx").onclick = closeModal;
+  $("mGo").onclick = async () => { const t = $("mT").value.trim(), fail = (s) => { const m = $("fm"); m.className = "message error"; m.textContent = s; }; if (!t) return fail("Add a title."); const r = await sb.rpc("send_opportunity_message", { p_opp: x.id, p_title: t, p_body: $("mB").value.trim() || null }); if (r.error) return fail(r.error.message); await log("message.send", "opportunity", x.id, { title: x.title, recipients: r.data }); closeModal(); toast("Sent to " + r.data + " applicant(s)."); };
 }
 function oppForm(o = {}) {
   const req = new Set(o.required_fields || []);
@@ -143,6 +171,7 @@ function oppForm(o = {}) {
   $("of").onsubmit = async (e) => {
     e.preventDefault(); const f = new FormData(e.target), dl = f.get("deadline");
     const row = { title: f.get("title").trim(), company: f.get("company").trim(), location: f.get("location").trim(), type: f.get("type"), status: f.get("status"), description: f.get("description").trim(), deadline: dl ? new Date(dl + "T23:59:59+03:00").toISOString() : null, required_fields: f.getAll("rf"), source_url: f.get("source_url").trim() || null, verified_at: f.get("verified") ? o.verified_at || new Date().toISOString() : null };
+    if (DB.archive && row.status !== "closed") row.archived_at = null;
     $("sv").disabled = true;
     const file = f.get("logo"), bad = (t) => { const m = $("fm"); m.className = "message error"; m.textContent = t; $("sv").disabled = false; };
     if (file && file.size) {
@@ -157,6 +186,7 @@ function oppForm(o = {}) {
     if (error) { const m = $("fm"); m.className = "message error"; m.textContent = error.message; return; }
     const oldLogo = o.id ? logoPath(o.logo_url) : null;
     if (oldLogo && (row.logo_url === null || (row.logo_url && row.logo_url !== o.logo_url))) { const { count } = await sb.from("opportunities").select("id", { count: "exact", head: true }).eq("logo_url", o.logo_url).neq("id", data.id); if (!count) await sb.storage.from("listing-logos").remove([oldLogo]); }
+    if (row.status === "published") await clearReviews([data.id]);
     await log(o.id ? "opportunity.update" : "opportunity.create", "opportunity", data.id, { title: row.title }); closeModal(); toast("Saved."); route();
   };
 }
@@ -166,17 +196,18 @@ async function applications() {
   const [a, o] = await Promise.all([sb.from("applications").select("*,opportunities(title,company)").order("created_at", { ascending: false }), sb.from("opportunities").select("id,title").order("title")]);
   if (a.error) throw a.error; const ids = [...new Set(a.data.map((x) => x.user_id).filter(Boolean))];
   const pr = ids.length ? (await sb.from("profiles").select("id,full_name,phone,whatsapp,county,institution,course,resume_url").in("id", ids)).data || [] : [];
-  const P = Object.fromEntries(pr.map((x) => [x.id, x])); let list = a.data;
+  const P = Object.fromEntries(pr.map((x) => [x.id, x])); let list = a.data; const start = preset; preset = {};
   let lim = 25, rg = null; const selA = new Set();
   const draw = () => {
     const fo = $("fOpp").value, fs = $("fSt").value, q = $("fQ").value.toLowerCase();
     list = a.data.filter((x) => (!fo || x.opportunity_id === fo) && (!fs || x.status === fs) && NiaCal.has(rg, x.created_at) && (!q || (x.user_email + " " + (P[x.user_id]?.full_name || "")).toLowerCase().includes(q)));
-    $("appRows").innerHTML = (list.slice(0, lim).map((x) => `<div class="r" data-a="${esc(x.id)}" style="cursor:pointer"><input type="checkbox" class="ck" data-k="${esc(x.id)}" ${selA.has(x.id) ? "checked" : ""} aria-label="Select applicant"><div class="grow"><h3>${esc(P[x.user_id]?.full_name || x.user_email)}</h3><p>${esc(x.opportunities?.title || "Removed listing")} · ${dt(x.created_at)}</p></div>${badge(x.status)}<span class="ib"><i data-lucide="pencil" class="icon"></i><span>Update</span></span></div>`).join("") || empty("No applications match.")) + (list.length > lim ? `<button class="btn btn-ghost" id="appMore">Show more (${list.length - lim} left)</button>` : "");
+    $("appRows").innerHTML = (list.length ? `<div class="tbl t-app"><div class="th"><span></span><span>Applicant</span><span>Listing</span><span>Applied</span><span>Status</span></div>${list.slice(0, lim).map((x) => `<div class="tr" data-a="${esc(x.id)}" tabindex="0"><input type="checkbox" class="ck" data-k="${esc(x.id)}" ${selA.has(x.id) ? "checked" : ""} aria-label="Select applicant"><div class="c-main"><h3>${esc(P[x.user_id]?.full_name || x.user_email)}</h3><p>${esc(x.user_email)}</p></div><div data-l="Listing">${esc(x.opportunities?.title || "Removed listing")}</div><div data-l="Applied">${dt(x.created_at)}</div><div>${badge(x.status)}</div></div>`).join("")}</div>` : empty("No applications match.")) + (list.length > lim ? `<button class="btn btn-ghost" id="appMore">Show more (${list.length - lim} left)</button>` : "");
     if ($("appMore")) $("appMore").onclick = () => { lim += 25; draw(); };
     icons();
   };
   $("view").innerHTML = head("Applicants", "Review and contact applicants.", `<button class="btn btn-ghost" id="csv"><i data-lucide="download" class="icon"></i> Export CSV</button>`) +
-    `<div class="toolbar"><input id="fQ" placeholder="Search name or email"><select id="fOpp"><option value="">All listings</option>${o.data.map((x) => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join("")}</select><select id="fSt"><option value="">All statuses</option>${[...ST, "withdrawn"].map((s) => `<option>${s}</option>`).join("")}</select></div><div class="toolbar" id="aBulk" style="display:none;align-items:center"><b id="aBulkN"></b><select id="aBulkSt" class="sel">${ST.map((s) => `<option>${s}</option>`).join("")}</select><button class="btn btn-primary" id="aBulkGo">Set status</button><button class="btn btn-ghost" id="aBulkClr">Clear</button></div><div class="rows" id="appRows"></div>`;
+    `<div class="toolbar"><input id="fQ" placeholder="Search name or email" value="${esc(start.q || "")}"><select id="fOpp"><option value="">All listings</option>${o.data.map((x) => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join("")}</select><select id="fSt"><option value="">All statuses</option>${[...ST, "withdrawn"].map((s) => `<option>${s}</option>`).join("")}</select></div><div class="toolbar" id="aBulk" style="display:none;align-items:center"><b id="aBulkN"></b><select id="aBulkSt" class="sel">${ST.map((s) => `<option>${s}</option>`).join("")}</select><button class="btn btn-primary" id="aBulkGo">Set status</button><button class="btn btn-ghost" id="aBulkClr">Clear</button></div><div id="appRows"></div>`;
+  if (start.st) $("fSt").value = start.st;
   NiaCal.button($("fQ").parentNode, (r) => { rg = r; lim = 25; selA.clear(); draw(); });
   ["fQ", "fOpp", "fSt"].forEach((i) => ($(i).oninput = () => { lim = 25; draw(); })); draw();
   const aBar = () => { $("aBulk").style.display = selA.size ? "flex" : "none"; $("aBulkN").textContent = selA.size + " selected"; };
@@ -194,46 +225,62 @@ async function applications() {
     const rows = [["Listing", "Company", "Name", "Email", "Phone", "Status", "Applied", ...keys]].concat(list.map((x) => [x.opportunities?.title, x.opportunities?.company, P[x.user_id]?.full_name, x.user_email, P[x.user_id]?.phone, x.status, new Date(x.created_at).toISOString().slice(0, 10), ...keys.map((k) => (x.answers || {})[k])]));
     const url = URL.createObjectURL(new Blob(["\ufeff" + rows.map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv" }));
     Object.assign(document.createElement("a"), { href: url, download: "nia-applicants.csv" }).click(); URL.revokeObjectURL(url);
+    log("export.applicants", "application", "", { count: list.length });
   };
 }
 function appDetail(a, p) {
   const label = (k) => fields.find((f) => f.key === k)?.label || k, cv = a.resume_url || p.resume_url;
   const rows = [["Email", a.user_email], ["Phone", p.phone], ["WhatsApp", p.whatsapp], ["County", p.county], ["Institution", p.institution], ["Course", p.course]].filter((r) => r[1]);
-  openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>${esc(p.full_name || a.user_email)}</h2><p class="sub">${esc(a.opportunities?.title || "")} · applied ${dt(a.created_at)}</p>
+  openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>${esc(p.full_name || a.user_email)}</h2><p class="sub">${esc(a.opportunities?.title || "")} · applied ${dt(a.created_at)}${a.user_id ? ` · <a class="lnk" href="#person/${esc(a.user_id)}">Open full profile</a>` : ""}</p>
   <dl class="dl">${rows.map((r) => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join("")}${Object.entries(a.answers || {}).map(([k, v]) => `<dt>${esc(label(k))}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
   ${cv ? `<button class="btn btn-ghost btn-sm" id="cvOpen"><i data-lucide="file-text" class="icon"></i> View CV</button>` : ""}
-  <div class="form-group" style="margin-top:1rem"><label>Status</label><select id="aSt">${(a.status === "withdrawn" ? [...ST, "withdrawn"] : ST).map((s) => `<option ${a.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+  <div class="form-group" style="margin-top:1rem"><label>Status</label><select id="aSt" title="The student is emailed when this becomes shortlisted, contacted or rejected.">${(a.status === "withdrawn" ? [...ST, "withdrawn"] : ST).map((s) => `<option ${a.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
   <div class="form-group"><label>Private notes</label><textarea id="aNote" rows="3">${esc(a.admin_notes)}</textarea></div><div class="form-group"><label style="font-weight:500"><input type="checkbox" id="aPlaced" ${a.placed_at ? "checked" : ""}> Student got the place</label></div><button class="btn btn-submit" id="aSave">Save</button>`);
   $("x").onclick = closeModal;
-  if (cv) $("cvOpen").onclick = () => NiaCV.open({ sb, path: resumePath(cv), name: p.full_name || a.user_email });
+  if (cv) $("cvOpen").onclick = () => openCv(cv, p.full_name || a.user_email, a.user_id);
   $("aSave").onclick = async () => { const { error } = await sb.from("applications").update({ status: $("aSt").value, admin_notes: $("aNote").value.trim() || null, placed_at: $("aPlaced").checked ? a.placed_at || new Date().toISOString() : null }).eq("id", a.id); if (error) return toast(error.message); await log("application.update", "application", a.id, { status: $("aSt").value }); closeModal(); toast("Saved."); route(); };
 }
 
 /* ---------- Users ---------- */
+const statusWord = (u) => (u.status === "banned" ? "suspended" : "active");
 async function users() {
   const { data, error } = await sb.from("profiles").select("id,email,full_name,role,status,created_at,institution").order("created_at", { ascending: false }); if (error) throw error;
-  let lim = 25, rg = null;
+  let lim = 25, rg = null; const start = preset; preset = {};
   const draw = () => {
     const q = $("uQ").value.toLowerCase(), role = $("uRole").value, st = $("uSt").value, inst = $("uInst").value;
-    const l = data.filter((u) => (!q || ((u.full_name || "") + " " + u.email).toLowerCase().includes(q)) && (!role || u.role === role) && (!st || u.status === st) && (!inst || (u.institution || "").trim() === inst) && NiaCal.has(rg, u.created_at));
-    $("uN").textContent = l.length + " of " + data.length + " accounts";
-    $("uRows").innerHTML = (l.slice(0, lim).map((u) => `<div class="r"><div class="grow"><h3>${esc(u.full_name || u.email)}</h3><p>${esc(u.email)} · joined ${dt(u.created_at)}${u.institution ? " · " + esc(u.institution) : ""}</p></div>${u.role !== "student" ? badge(u.role).replace("b-" + u.role, "b-published") : ""}${badge(u.status || "active")}
-      ${isAdmin && u.role !== "admin" && u.id !== me.id ? `<div class="acts"><button class="ib" data-m="${esc(u.id)}" title="${u.role === "moderator" ? "Remove moderator" : "Make moderator"}"><i data-lucide="${u.role === "moderator" ? "shield-off" : "shield"}" class="icon"></i><span>${u.role === "moderator" ? "Remove moderator" : "Make moderator"}</span></button><button class="ib" data-b="${esc(u.id)}" title="${u.status === "banned" ? "Unban" : "Ban"}"><i data-lucide="${u.status === "banned" ? "user-check" : "ban"}" class="icon"></i><span>${u.status === "banned" ? "Unban" : "Ban"}</span></button><button class="ib d" data-x="${esc(u.id)}" title="Delete"><i data-lucide="trash-2" class="icon"></i><span>Delete</span></button></div>` : ""}</div>`).join("") || empty("No users found.")) + (l.length > lim ? `<button class="btn btn-ghost" id="uMore">Show more (${l.length - lim} left)</button>` : ""); icons(); if ($("uMore")) $("uMore").onclick = () => { lim += 25; draw(); };
+    const l = data.filter((u) => (!q || ((u.full_name || "") + " " + u.email).toLowerCase().includes(q)) && (!role || u.role === role) && (!st || statusWord(u) === st) && (!inst || (u.institution || "").trim() === inst) && NiaCal.has(rg, u.created_at));
+    $("uN").textContent = l.length + " of " + data.length + " accounts. Click a person to see their details.";
+    $("uRows").innerHTML = (l.length ? `<div class="tbl t-usr"><div class="th"><span>Name</span><span>Institution</span><span>Role</span><span>Joined</span><span>Status</span></div>${l.slice(0, lim).map((u) => `<a class="tr" href="#person/${esc(u.id)}"><div class="c-main"><h3>${esc(u.full_name || u.email)}</h3><p>${esc(u.email)}</p></div><div data-l="Institution">${esc(u.institution || "–")}</div><div data-l="Role">${esc(u.role)}</div><div data-l="Joined">${dt(u.created_at)}</div><div>${badge(statusWord(u))}</div></a>`).join("")}</div>` : empty("No users found.")) + (l.length > lim ? `<button class="btn btn-ghost" id="uMore">Show more (${l.length - lim} left)</button>` : "");
+    if ($("uMore")) $("uMore").onclick = () => { lim += 25; draw(); };
   };
-  $("view").innerHTML = head("Users", data.length + " registered accounts.") + `<div class="toolbar"><input id="uQ" placeholder="Search name or email">${[["uRole", "All roles", data.map((u) => u.role)], ["uSt", "All statuses", data.map((u) => u.status)], ["uInst", "All institutions", data.map((u) => (u.institution || "").trim())]].map(([i, all, v]) => `<select id="${i}"><option value="">${all}</option>${[...new Set(v.filter(Boolean))].sort().map((x) => `<option>${esc(x)}</option>`).join("")}</select>`).join("")}</div><p id="uN" style="font-size:.85rem;color:var(--mute)"></p><div class="rows" id="uRows"></div>`;
+  $("view").innerHTML = `<div class="toolbar"><input id="uQ" placeholder="Search name or email" value="${esc(start.q || "")}">${[["uRole", "All roles", data.map((u) => u.role)], ["uSt", "All statuses", data.map(statusWord)], ["uInst", "All institutions", data.map((u) => (u.institution || "").trim())]].map(([i, all, v]) => `<select id="${i}"><option value="">${all}</option>${[...new Set(v.filter(Boolean))].sort().map((x) => `<option>${esc(x)}</option>`).join("")}</select>`).join("")}</div><p id="uN" style="font-size:.85rem;color:var(--mute);margin-bottom:.6rem"></p><div id="uRows"></div>`;
   ["uQ", "uRole", "uSt", "uInst"].forEach((i) => ($(i).oninput = () => { lim = 25; draw(); })); NiaCal.button($("uQ").parentNode, (r) => { rg = r; lim = 25; draw(); }); draw();
-  $("uRows").onclick = async (e) => {
-    const b = e.target.closest("button"); if (!b) return; const u = data.find((x) => x.id === (b.dataset.b || b.dataset.x || b.dataset.m));
-    if (b.dataset.m) { const nr = u.role === "moderator" ? "student" : "moderator"; const { error } = await sb.from("profiles").update({ role: nr }).eq("id", u.id); if (error) return toast(error.message); await log("user.role", "user", u.id, { email: u.email, role: nr }); toast("Role set to " + nr + "."); return route(); }
-    if (b.dataset.b) { const ns = u.status === "banned" ? "active" : "banned"; if (ns === "banned" && !(await confirmBox("Ban this user?", u.email + " will lose access immediately.", "Ban"))) return; const { error } = await sb.from("profiles").update({ status: ns }).eq("id", u.id); if (error) return toast(error.message); await log("user." + (ns === "banned" ? "ban" : "unban"), "user", u.id, { email: u.email }); toast("User " + ns + "."); return route(); }
-    if (await confirmBox("Delete this user?", u.email + " and all their applications will be permanently removed.", "Delete")) { for (const bucket of ["resumes", "avatars"]) { const { data: fl } = await sb.storage.from(bucket).list(u.id); if (fl && fl.length) await sb.storage.from(bucket).remove(fl.map((f) => `${u.id}/${f.name}`)); } const { error } = await sb.rpc("delete_user_by_admin", { target_user_id: u.id }); if (error) return toast(error.message); toast("User deleted."); route(); }
-  };
+}
+async function setRole(u, role) {
+  const give = role === "moderator";
+  if (!(await confirmBox(give ? "Make this person a moderator?" : "Remove moderator access?", u.email + (give ? " will be able to see applicants' details and CVs and manage listings." : " will lose access to the admin area."), give ? "Make moderator" : "Remove access"))) return;
+  const { error } = await sb.from("profiles").update({ role }).eq("id", u.id); if (error) return toast(error.message);
+  await log("user.role", "user", u.id, { email: u.email, role }); toast("Role set to " + role + "."); route();
+}
+async function setSuspended(u, on) {
+  if (on && !(await confirmBox("Suspend this account?", u.email + " will lose access straight away. You can reactivate it later.", "Suspend"))) return;
+  const set = async (banned) => { const { error } = await sb.from("profiles").update({ status: banned ? "banned" : "active" }).eq("id", u.id); if (error) { toast(error.message); return false; } await log(banned ? "user.ban" : "user.unban", "user", u.id, { email: u.email }); await route(); return true; };
+  if (!(await set(on))) return;
+  if (on) toast("Account suspended."); else undoToast("Account reactivated.", () => set(true));
+}
+async function deleteUser(u) {
+  if (u.status !== "banned") return toast("Suspend the account first.");
+  if (!(await confirmBox("Delete this account for good?", u.email + " and all their applications will be permanently removed.", "Delete"))) return;
+  for (const bucket of ["resumes", "avatars"]) { const { data: fl } = await sb.storage.from(bucket).list(u.id); if (fl && fl.length) await sb.storage.from(bucket).remove(fl.map((f) => `${u.id}/${f.name}`)); }
+  const { error } = await sb.rpc("delete_user_by_admin", { target_user_id: u.id }); if (error) return toast(error.message);
+  await log("user.delete", "user", u.id, { email: u.email }); toast("Account deleted."); location.hash = "users";
 }
 
 /* ---------- Avatars ---------- */
 async function avatars() {
   const { data, error } = await sb.from("avatars").select("*").order("created_at", { ascending: false }); if (error) throw error;
-  $("view").innerHTML = head("Default avatars", "New students get one of these at random. They can swap it later.", `<label class="btn btn-green" for="avUp"><i data-lucide="upload" class="icon"></i> Add avatars</label><input id="avUp" type="file" multiple accept="image/png,image/jpeg,image/webp" class="hidden">`) +
+  const host = $("setPane");
+  host.innerHTML = `<p class="sub">New students get one of these at random. They can swap it later.</p>` + head("", "", `<label class="btn btn-green" for="avUp"><i data-lucide="upload" class="icon"></i> Add avatars</label><input id="avUp" type="file" multiple accept="image/png,image/jpeg,image/webp" class="hidden">`) +
     `<div class="panel"><div class="avs">${(data || []).map((a) => `<figure class="${a.active ? "" : "off"}"><img src="${esc(a.url)}" alt=""><button class="ib" data-t="${esc(a.id)}" title="${a.active ? "Disable" : "Enable"}"><i data-lucide="${a.active ? "eye" : "eye-off"}" class="icon"></i></button> <button class="ib d" data-d="${esc(a.id)}" title="Delete"><i data-lucide="trash-2" class="icon"></i></button></figure>`).join("") || empty("No avatars yet. Add a few square images (up to 2 MB each).")}</div></div>`;
   $("avUp").onchange = async (e) => {
     let n = 0; for (const f of e.target.files) {
@@ -242,10 +289,10 @@ async function avatars() {
       const { error } = await sb.from("avatars").insert([{ url: sb.storage.from("avatars").getPublicUrl(path).data.publicUrl, label: f.name, created_by: me.id }]); if (!error) n++;
     } if (n) { await log("avatar.add", "avatar", "", { count: n }); toast(n + " added."); route(); }
   };
-  $("view").onclick = async (e) => {
+  host.onclick = async (e) => {
     const b = e.target.closest("button"); if (!b) return; const a = data.find((x) => x.id === (b.dataset.t || b.dataset.d)); if (!a) return;
-    if (b.dataset.t) { await sb.from("avatars").update({ active: !a.active }).eq("id", a.id); return route(); }
-    if (await confirmBox("Delete avatar?", "Users who already have it keep their copy.", "Delete")) { const p = a.url.split("/object/public/avatars/")[1]; if (p) await sb.storage.from("avatars").remove([decodeURIComponent(p)]); await sb.from("avatars").delete().eq("id", a.id); route(); }
+    if (b.dataset.t) { const r = await sb.from("avatars").update({ active: !a.active }).eq("id", a.id); if (r.error) return toast(r.error.message); await log("avatar.toggle", "avatar", a.id, { active: !a.active }); return route(); }
+    if (await confirmBox("Delete avatar?", "Users who already have it keep their copy.", "Delete")) { const p = a.url.split("/object/public/avatars/")[1]; if (p) await sb.storage.from("avatars").remove([decodeURIComponent(p)]); const r = await sb.from("avatars").delete().eq("id", a.id); if (r.error) return toast(r.error.message); await log("avatar.delete", "avatar", a.id); route(); }
   };
 }
 
@@ -255,25 +302,19 @@ async function announcements() {
   $("view").innerHTML = head("Announcements", "The newest active message shows as a banner on the student feed.") +
     `<form class="panel" id="af" style="margin-bottom:1rem"><div class="form-group"><label>New message (sent to every student's notifications)</label><input id="aMsg" maxlength="200" required placeholder="e.g. New attachment listings are live"></div><button class="btn btn-primary">Publish</button></form>
     <div class="rows">${(data || []).map((a) => `<div class="r"><div class="grow"><h3>${esc(a.message)}</h3><p>${dt(a.created_at)}</p></div>${badge(a.active ? "active" : "draft").replace("draft", "off")}<div class="acts"><button class="ib" data-t="${esc(a.id)}" title="Toggle"><i data-lucide="${a.active ? "eye-off" : "eye"}" class="icon"></i><span>Toggle</span></button><button class="ib d" data-hold data-d="${esc(a.id)}" title="Delete"><i data-lucide="trash-2" class="icon"></i><span>Delete</span></button></div></div>`).join("") || empty("No announcements yet.")}</div>`;
-  $("af").onsubmit = async (e) => { e.preventDefault(); const { error } = await sb.from("announcements").insert([{ message: $("aMsg").value.trim(), created_by: me.id }]); if (error) return toast(error.message); await log("announcement.create", "announcement", "", { message: $("aMsg").value.trim() }); route(); };
-  $("view").onclick = async (e) => { const b = e.target.closest("button[data-t],button[data-d]"); if (!b) return; const a = data.find((x) => x.id === (b.dataset.t || b.dataset.d)); if (b.dataset.t) await sb.from("announcements").update({ active: !a.active }).eq("id", a.id); else await sb.from("announcements").delete().eq("id", a.id); route(); };
-}
-
-/* ---------- Audit log ---------- */
-async function audit() {
-  const { data, error } = await sb.from("audit_log").select("*").order("created_at", { ascending: false }).limit(1000); if (error) throw error;
-  $("view").innerHTML = head("Audit log", "The last 1000 admin actions.") + `<div class="toolbar" id="dBar"></div><div class="rows">${(data || []).map((l) => `<div class="r" data-at="${esc(l.created_at)}"><div class="grow"><h3>${esc(l.action)}</h3><p>${esc(l.actor_email || "system")} · ${new Date(l.created_at).toLocaleString("en-KE")}${l.details && Object.keys(l.details).length ? " · " + esc(Object.values(l.details).join(", ")) : ""}</p></div></div>`).join("") || empty("No activity logged yet.")}</div>`;
-  dateRows();
+  $("af").onsubmit = async (e) => { e.preventDefault(); const msg = $("aMsg").value.trim(); if (!msg) return; if (!(await confirmBox("Send to every student?", `"${msg}" goes to every student's notifications.`, "Send"))) return; const { error } = await sb.from("announcements").insert([{ message: msg, created_by: me.id }]); if (error) return toast(error.message); await log("announcement.create", "announcement", "", { message: msg }); route(); };
+  $("view").onclick = async (e) => { const b = e.target.closest("button[data-t],button[data-d]"); if (!b) return; const a = data.find((x) => x.id === (b.dataset.t || b.dataset.d)); const r = b.dataset.t ? await sb.from("announcements").update({ active: !a.active }).eq("id", a.id) : await sb.from("announcements").delete().eq("id", a.id); if (r.error) return toast(r.error.message); await log(b.dataset.t ? "announcement.toggle" : "announcement.delete", "announcement", a.id, { message: a.message }); route(); };
 }
 
 /* ---------- Applicant-detail catalog ---------- */
 const slug = (s) => { const k = s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, ""); return /^[a-z]/.test(k) ? k : "f_" + k; };
 async function fieldsView() {
   const { data, error } = await sb.from("application_fields").select("*").order("sort_order"); if (error) throw error; fields = data;
-  $("view").innerHTML = head("Applicant details", "The questions you can ask applicants when posting a listing.", `<button class="btn btn-green" id="nf"><i data-lucide="plus" class="icon"></i> New detail</button>`) +
+  const host = $("setPane");
+  host.innerHTML = `<p class="sub">The questions you can ask applicants when posting a listing.</p>` + head("", "", `<button class="btn btn-green" id="nf"><i data-lucide="plus" class="icon"></i> New detail</button>`) +
     `<div class="rows">${data.map((f) => `<div class="r"><div class="grow"><h3>${esc(f.label)}</h3><p>${esc(f.key)} · ${esc(f.input_type)}${f.help_text ? " · " + esc(f.help_text) : ""}</p></div>${badge(f.active ? "active" : "off")}<div class="acts"><button class="ib" data-e="${esc(f.key)}" title="Edit"><i data-lucide="pencil" class="icon"></i><span>Edit</span></button><button class="ib" data-t="${esc(f.key)}" title="${f.active ? "Disable" : "Enable"}"><i data-lucide="${f.active ? "eye-off" : "eye"}" class="icon"></i><span>${f.active ? "Disable" : "Enable"}</span></button></div></div>`).join("")}</div>`;
   $("nf").onclick = () => fieldForm();
-  $("view").onclick = async (e) => {
+  host.onclick = async (e) => {
     const b = e.target.closest("button"); if (!b) return; const f = data.find((x) => x.key === (b.dataset.e || b.dataset.t)); if (!f) return;
     if (b.dataset.e) return fieldForm(f);
     if (f.active) { const { count } = await sb.from("opportunities").select("id", { count: "exact", head: true }).contains("required_fields", [f.key]); if (count) return toast(`Used by ${count} listing(s). Remove it from them first.`); }
@@ -324,7 +365,7 @@ async function reportsView() {
     <button class="btn btn-submit" id="rSave">Save</button>${o.id && o.status === "published" ? `<button class="btn btn-ghost" id="rClose" style="width:100%;margin-top:.5rem"><i data-lucide="lock" class="icon"></i> Close this listing</button>` : ""}`);
     $("x").onclick = closeModal;
     $("rSave").onclick = async () => { const { error } = await sb.from("listing_reports").update({ status: $("rNew").value, admin_notes: $("rNote").value.trim() || null }).eq("id", x.id); if (error) return toast(error.message); await log("report." + $("rNew").value, "report", x.id, { listing: o.title }); closeModal(); toast("Saved."); route(); };
-    if ($("rClose")) $("rClose").onclick = async () => { const { error } = await sb.from("opportunities").update({ status: "closed" }).eq("id", o.id); if (error) return toast(error.message); await log("opportunity.closed", "opportunity", o.id, { title: o.title, via: "report" }); closeModal(); toast("Listing closed."); route(); };
+    if ($("rClose")) $("rClose").onclick = async () => { const { error } = await sb.from("opportunities").update({ status: "closed" }).eq("id", o.id); if (error) return toast(error.message); await log("opportunity.closed", "opportunity", o.id, { title: o.title, via: "report" }); closeModal(); await route(); undoToast("Listing closed.", async () => { const u = await sb.from("opportunities").update({ status: "published" }).eq("id", o.id); if (u.error) return toast(u.error.message); await log("undo.opportunity.closed", "opportunity", o.id, { title: o.title }); route(); }); };
   };
 }
 
@@ -342,19 +383,24 @@ async function billingView() {
   const ids = [...new Set(list.map((p) => p.user_id).filter(Boolean))], pr = ids.length ? (await sb.from("profiles").select("id,email").in("id", ids)).data || [] : [], E = Object.fromEntries(pr.map((x) => [x.id, x.email]));
   const stat = (i, l, v, n) => `<div class="stat"><div class="l"><i data-lucide="${i}" class="icon"></i>${l}</div><div class="v">${v}</div><div class="n">${n || "&nbsp;"}</div></div>`;
   $("view").innerHTML = head("Billing", "Membership settings and payments.") +
-    `<div class="stats" style="grid-template-columns:repeat(3,1fr)">${stat("users", "Active members", act.count ?? 0)}${stat("banknote", "Revenue, last 30 days", "KES " + rev30.toLocaleString("en-KE"), "Paystack payments")}${stat("lock", "Paywall", on ? "ON" : "OFF", on ? "Applying needs a membership" : "Everyone applies free")}</div>
+    `<div class="stats">${stat("users", "Active members", act.count ?? 0)}${stat("banknote", "Revenue, last 30 days", "KES " + rev30.toLocaleString("en-KE"), "Paystack payments")}${stat("lock", "Paywall", on ? "ON" : "OFF", on ? "Applying needs a membership" : "Everyone applies free")}</div>
     <div class="cols"><div class="panel"><h2>Paywall</h2><p style="color:var(--ink-2);font-size:.9rem;margin-bottom:1rem">${on ? "Students need an active membership to apply." : "Everyone can apply for free. Turn this on when you are ready to charge."}</p><button class="btn ${on ? "btn-ghost" : "btn-green"}" id="payToggle">${on ? "Turn paywall off" : "Turn paywall on"}</button>
     <h2 style="margin-top:1.4rem">Plan prices (KES)</h2>${plans.map((p) => `<div class="toolbar" style="align-items:center"><span style="min-width:90px">${esc(p.name)}</span><input type="number" min="1" data-pa="${esc(p.code)}" value="${esc(p.amount_kes)}" style="max-width:110px;flex:none;min-width:0"><button class="btn btn-primary" data-ps="${esc(p.code)}">Save</button></div>`).join("")}</div>
     <div class="panel"><h2>Give free membership</h2><form id="grantForm"><div class="form-group"><label>Student email</label><input id="gEmail" type="email" required></div><div class="form-group"><label>Days</label><input id="gDays" type="number" min="1" max="365" value="30" required></div><div class="form-group"><label>Note (optional)</label><input id="gNote"></div><button class="btn btn-primary">Grant</button></form></div></div>
     <h2 style="margin:1.5rem 0 .75rem;font-size:1.05rem">Recent payments</h2><div class="toolbar" id="dBar"></div><div class="rows">${list.map((p) => `<div class="r" data-at="${esc(p.created_at)}"><div class="grow"><h3>${p.source === "admin_grant" ? "Free membership" : "KES " + Number(p.amount_kes)}</h3><p>${esc(E[p.user_id] || "deleted account")} · ${dt(p.created_at)} · ${p.days_added} days</p></div>${badge(p.source === "admin_grant" ? "off" : "active").replace("off", "gift").replace("active", "paid")}</div>`).join("") || empty("No payments yet.")}</div>`;
   $("payToggle").onclick = async () => {
-    if (!on && !(await confirmBox("Turn the paywall on?", "Students without an active membership will no longer be able to apply.", "Turn on"))) return;
+    if (!(await confirmBox(on ? "Turn the paywall off?" : "Turn the paywall on?", on ? "Everyone will be able to apply without paying." : "Students without an active membership will no longer be able to apply.", on ? "Turn off" : "Turn on"))) return;
     const { error } = await sb.from("app_settings").upsert({ key: "subscriptions_required", value: !on, updated_at: new Date().toISOString() }); if (error) return toast(error.message);
     await log("paywall." + (on ? "off" : "on"), "settings", "subscriptions_required"); toast("Paywall " + (on ? "off" : "on") + "."); route();
   };
-  $("view").onclick = async (e) => { const b = e.target.closest("[data-ps]"); if (!b) return; const code = b.dataset.ps, v = parseInt(document.querySelector(`[data-pa="${code}"]`).value, 10); if (!(v > 0)) return toast("Enter a valid price."); const { error } = await sb.from("plans").update({ amount_kes: v }).eq("code", code); if (error) return toast(error.message); await log("plan.price", "plan", code, { amount_kes: v }); toast("Price updated."); };
+  $("view").onclick = async (e) => { const b = e.target.closest("[data-ps]"); if (!b) return; const code = b.dataset.ps, v = parseInt(document.querySelector(`[data-pa="${code}"]`).value, 10); if (!(v > 0)) return toast("Enter a valid price."); if (!(await confirmBox("Change this price?", "New payments will use KES " + v + ".", "Change price"))) return; const { error } = await sb.from("plans").update({ amount_kes: v }).eq("code", code); if (error) return toast(error.message); await log("plan.price", "plan", code, { amount_kes: v }); toast("Price updated."); };
   dateRows();
-  $("grantForm").onsubmit = async (e) => { e.preventDefault(); const { error } = await sb.rpc("admin_grant_subscription", { p_email: $("gEmail").value.trim(), p_days: parseInt($("gDays").value, 10), p_note: $("gNote").value.trim() || null }); if (error) return toast(error.message); toast("Membership granted."); route(); };
+  $("grantForm").onsubmit = async (e) => {
+    e.preventDefault(); const email = $("gEmail").value.trim(), days = parseInt($("gDays").value, 10), note = $("gNote").value.trim() || null;
+    if (!(await confirmBox("Give free membership?", email + " gets " + days + " day(s) at no charge.", "Grant"))) return;
+    const { error } = await sb.rpc("admin_grant_subscription", { p_email: email, p_days: days, p_note: note }); if (error) return toast(error.message);
+    await log("membership.grant", "user", "", { email, days, note }); toast("Membership granted."); route();
+  };
 }
 
 /* ---------- Affiliates ---------- */
@@ -384,7 +430,7 @@ async function affiliatesView() {
   };
   $("afRows").onclick = async (e) => {
     const b = e.target.closest("button"); if (!b) return; const id = b.dataset.rate || b.dataset.pay || b.dataset.sus, a = af.data.find((x) => x.user_id === id), p = P[id] || {};
-    if (b.dataset.sus) { const { error } = await sb.from("affiliates").update({ status: a.status === "active" ? "suspended" : "active" }).eq("user_id", id); if (error) return toast(error.message); await log("affiliate." + (a.status === "active" ? "suspend" : "activate"), "user", id); return route(); }
+    if (b.dataset.sus) { const { error } = await sb.from("affiliates").update({ status: a.status === "active" ? "suspended" : "active" }).eq("user_id", id); if (error) return toast(error.message); await log("affiliate." + (a.status === "active" ? "suspend" : "activate"), "user", id, { email: p.email }); await route(); return undoToast(a.status === "active" ? "Affiliate suspended." : "Affiliate activated.", async () => { const u = await sb.from("affiliates").update({ status: a.status }).eq("user_id", id); if (u.error) return toast(u.error.message); await log("undo.affiliate.status", "user", id, { email: p.email }); route(); }); }
     if (b.dataset.rate) {
       openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>Commission rate</h2><p class="sub">${esc(p.email || "")} (minimum 20%)</p><div class="form-group"><label>Rate (%)</label><input id="rIn" type="number" min="20" max="100" value="${a.rate}"></div><button class="btn btn-submit" id="rGo">Save rate</button>`);
       $("x").onclick = closeModal; $("rGo").onclick = async () => { const { error } = await sb.from("affiliates").update({ rate: Number($("rIn").value) }).eq("user_id", id); if (error) return toast(error.message.includes("check") ? "Rate must be between 20 and 100." : error.message); await log("affiliate.rate", "user", id, { rate: $("rIn").value }); closeModal(); route(); };
@@ -392,57 +438,62 @@ async function affiliatesView() {
     }
     const t = T[id] || { pending: 0 };
     openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>Mark as paid</h2><p class="sub">Send ${kes(t.pending)} to ${esc(a.payout_phone || "the affiliate (no number saved)")} by M-Pesa first, then enter the reference.</p><div class="form-group"><label>M-Pesa reference</label><input id="pRef" placeholder="e.g. SKL2ABC123"></div><button class="btn btn-submit" id="pGo">Mark ${kes(t.pending)} as paid</button>`);
-    $("x").onclick = closeModal; $("pGo").onclick = async () => { const { error } = await sb.rpc("admin_mark_commissions_paid", { p_affiliate: id, p_ref: $("pRef").value }); if (error) return toast(error.message); closeModal(); toast("Marked as paid."); route(); };
+    $("x").onclick = closeModal; $("pGo").onclick = async () => { const { error } = await sb.rpc("admin_mark_commissions_paid", { p_affiliate: id, p_ref: $("pRef").value }); if (error) return toast(error.message); await log("affiliate.paid", "user", id, { email: p.email, amount_kes: t.pending, reference: $("pRef").value }); closeModal(); toast("Marked as paid."); route(); };
   };
 }
 
-/* ---------- Grouped menu ---------- */
+/* ---------- Menu ---------- */
 const GROUPS = [
-  { id: "opp", label: "Opportunities", icon: "briefcase", items: [["opportunities", "Listings", "briefcase"], ["applications", "Applicants", "inbox"], ["messages", "Messages", "mail"], ["reports", "Reports", "flag"], ["employers", "Employers", "building-2", 1], ["programs", "Programs", "sparkles", 1], ["fields", "Applicant details", "list-checks", 1]] },
-  { id: "ppl", label: "People", icon: "users", items: [["users", "Users", "users"], ["avatars", "Avatars", "image", 1]] },
-  { id: "money", label: "Money", icon: "wallet", items: [["billing", "Billing", "wallet", 1], ["affiliates", "Affiliates", "handshake", 1]] },
-  { id: "plat", label: "Platform", icon: "settings-2", items: [["announcements", "Announcements", "megaphone", 1], ["audit", "Audit log", "scroll-text", 1]] },
+  { label: "Opportunities", items: [["opportunities", "Listings", "briefcase"], ["applications", "Applicants", "inbox"], ["messages", "Messages", "mail"], ["reports", "Reports", "flag"], ["employers", "Employers", "building-2", 1], ["programs", "Programs", "sparkles", 1]] },
+  { label: "People", items: [["users", "Users", "users"]] },
+  { label: "Money", items: [["billing", "Billing", "wallet", 1], ["affiliates", "Affiliates", "handshake", 1]] },
+  { label: "Platform", items: [["announcements", "Announcements", "megaphone", 1], ["audit", "Audit log", "scroll-text", 1], ["settings", "Settings", "settings"]] },
 ];
-// Phones get five fixed places: Overview, Listings, Applicants, People and More.
-function buildPhoneNav(nav, sp) {
-  const people = nav.querySelector('.grp[data-g="ppl"]');
-  [["opportunities", "Listings", "briefcase"], ["applications", "Applicants", "inbox"]].forEach(([v, label, icon]) => {
-    const a = document.createElement("a"); a.href = "#" + v; a.dataset.v = v; a.className = "m-only";
-    a.innerHTML = `<i data-lucide="${icon}" class="icon"></i><span>${label}</span>`; nav.insertBefore(a, people || sp);
+const allowed = (i) => (!i[3] || isAdmin) && !(i[0] in MODULES && !MODULES[i[0]]);
+const navLink = (v, label, icon, cls) => `<a href="#${v}" data-v="${v}" class="${cls}"><i data-lucide="${icon}" class="icon"></i><span>${label}</span></a>`;
+function buildNav() {
+  const nav = $("nav"), sp = nav.querySelector(".sp");
+  nav.querySelectorAll("[data-built]").forEach((el) => el.remove());
+  const add = (html, before = sp) => { before.insertAdjacentHTML("beforebegin", html); before.previousElementSibling.dataset.built = "1"; };
+  GROUPS.forEach((g) => {
+    const items = g.items.filter(allowed); if (!items.length) return;
+    add(`<span class="sec">${g.label}</span>`);
+    items.forEach(([v, label, icon]) => add(navLink(v, label, icon, "d-only")));
   });
-  const more = document.createElement("button"); more.className = "m-only"; more.id = "moreNav";
+  // Phones get five fixed places: Overview, Listings, Applicants, People and More.
+  [["opportunities", "Listings", "briefcase"], ["applications", "Applicants", "inbox"], ["users", "People", "users"]].forEach(([v, label, icon]) => add(navLink(v, label, icon, "m-only")));
+  const more = document.createElement("button"); more.className = "m-only"; more.id = "moreNav"; more.dataset.built = "1";
   more.innerHTML = `<i data-lucide="menu" class="icon"></i><span>More</span>`;
   more.onclick = (e) => {
     e.stopPropagation();
-    const rest = GROUPS.filter((g) => g.id !== "ppl").flatMap((g) => g.items.filter((i) => (!i[3] || isAdmin) && !["opportunities", "applications"].includes(i[0])));
+    const rest = GROUPS.flatMap((g) => g.items.filter((i) => allowed(i) && !["opportunities", "applications", "users"].includes(i[0])));
     togglePop(more, rest, "more", `<a href="dashboard.html"><i data-lucide="arrow-left" class="icon"></i>Student view</a><button type="button" id="popOut"><i data-lucide="log-out" class="icon"></i>Sign out</button>`);
     if ($("popOut")) $("popOut").onclick = () => $("logoutBtn").click();
   };
   nav.appendChild(more);
-}
-const closePop = () => { const p = $("navPop"); if (p) p.classList.add("hidden"); };
-function buildNav() {
-  const nav = $("nav"), sp = nav.querySelector(".sp");
-  GROUPS.forEach((g) => {
-    const items = g.items.filter((i) => !i[3] || isAdmin); if (!items.length) return;
-    const b = document.createElement("button"); b.className = "grp"; b.dataset.g = g.id;
-    b.innerHTML = `<i data-lucide="${g.icon}" class="icon"></i><span>${g.label}</span><i data-lucide="chevron-right" class="icon chev"></i>`;
-    b.onclick = (e) => { e.stopPropagation(); togglePop(b, items); };
-    nav.insertBefore(b, sp);
-  });
-  buildPhoneNav(nav, sp);
   document.addEventListener("click", closePop); window.addEventListener("resize", closePop); nav.addEventListener("scroll", closePop);
   icons();
 }
-function togglePop(btn, items, key = btn.dataset.g, extra = "") {
+const closePop = () => { const p = $("navPop"); if (p) p.classList.add("hidden"); };
+function placePop(pop, r, above) {
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  if (above) { pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; pop.style.top = Math.max(8, r.top - h - 8) + "px"; }
+  else { pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + "px"; pop.style.top = (r.bottom + h + 12 > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + "px"; }
+}
+function togglePop(btn, items, key, extra = "") {
   const pop = $("navPop"); if (!pop.classList.contains("hidden") && pop.dataset.for === key) return closePop();
-  const cur = location.hash.slice(1) || "overview"; pop.dataset.for = key;
-  pop.innerHTML = items.map((i) => `<a href="#${i[0]}" class="${cur === i[0] ? "on" : ""}"><i data-lucide="${i[2]}" class="icon"></i>${i[1]}</a>`).join("") + extra;
-  pop.classList.remove("hidden"); icons();
-  const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
-  if (innerWidth <= 860) { pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; pop.style.top = Math.max(8, r.top - h - 8) + "px"; }
-  else { pop.style.left = r.right + 8 + "px"; pop.style.top = Math.max(8, Math.min(r.top, innerHeight - h - 8)) + "px"; }
+  const cur = hashParts()[0] || "overview"; pop.dataset.for = key;
+  pop.innerHTML = items.map((i) => `<a href="#${i[0]}" class="${cur === i[0] ? "on" : ""}"><i data-lucide="${i[2]}" class="icon"></i>${i[1]}<b class="nbadge" data-badge="${i[0]}" hidden></b></a>`).join("") + extra;
+  pop.classList.remove("hidden"); icons(); paintBadges();
+  placePop(pop, btn.getBoundingClientRect(), true);
   pop.onclick = closePop;
+}
+// The "⋯" menu on a table row. items: [icon, label, run, danger]
+function rowMenu(btn, items) {
+  const pop = $("navPop"); pop.dataset.for = "row";
+  pop.innerHTML = items.map((i, n) => `<button type="button" class="pm ${i[3] ? "d" : ""}" data-n="${n}"><i data-lucide="${i[0]}" class="icon"></i>${i[1]}</button>`).join("");
+  pop.classList.remove("hidden"); icons(); placePop(pop, btn.getBoundingClientRect(), false);
+  pop.onclick = (e) => { e.stopPropagation(); const b = e.target.closest("[data-n]"); if (!b) return; closePop(); items[b.dataset.n][2](); };
 }
 
 /* ---------- Programs ---------- */
@@ -489,14 +540,14 @@ async function employersView() {
   const waiting = Object.values(C).reduce((n, c) => n + c.pending, 0);
   $("view").innerHTML = (waiting ? `<div class="toolbar" style="align-items:center"><b>${waiting} listing(s) awaiting approval</b><a class="btn btn-primary" href="#opportunities">Review listings</a></div>` : "") +
     `<div class="rows">${(ep.data || []).map((e) => { const c = C[e.user_id] || { live: 0, pending: 0 };
-      return `<div class="r"><div class="grow"><h3>${esc(e.org_name)}</h3><p>${esc(P[e.user_id] || "")}${e.contact_name ? " · " + esc(e.contact_name) : ""}${e.phone ? " · " + esc(e.phone) : ""}${e.website ? " · " + esc(e.website) : ""}</p><p>${esc(e.about || "")}</p><p>${c.live} live · ${c.pending} awaiting approval</p></div><span class="badge b-${esc(e.status)}">${esc(e.status)}</span>
+      return `<div class="r"><div class="grow"><h3><a class="lnk" href="#person/${esc(e.user_id)}">${esc(e.org_name)}</a></h3><p>${esc(P[e.user_id] || "")}${e.contact_name ? " · " + esc(e.contact_name) : ""}${e.phone ? " · " + esc(e.phone) : ""}${e.website ? " · " + esc(e.website) : ""}</p><p>${esc(e.about || "")}</p><p>${c.live} live · ${c.pending} awaiting approval</p></div><span class="badge b-${esc(e.status)}">${esc(e.status)}</span>
       <div class="acts">${e.status !== "approved" ? `<button class="ib" data-ok="${esc(e.user_id)}"><i data-lucide="check" class="icon"></i><span>Approve</span></button>` : ""}${e.status !== "rejected" ? `<button class="ib d" data-no="${esc(e.user_id)}"><i data-lucide="x" class="icon"></i><span>${e.status === "approved" ? "Revoke" : "Reject"}</span></button>` : ""}</div></div>`; }).join("") || empty("No employer applications yet.")}</div>`;
   icons();
   $("view").onclick = async (e) => {
     const b = e.target.closest("button[data-ok],button[data-no]"); if (!b) return; const id = b.dataset.ok || b.dataset.no, em = (ep.data || []).find((x) => x.user_id === id);
-    if (b.dataset.ok) { if (!(await confirmBox("Approve " + em.org_name + "?", "They will be able to post listings. Each listing still needs your approval.", "Approve"))) return; const { error } = await sb.rpc("admin_review_employer", { p_user: id, p_approve: true, p_note: null }); if (error) return toast(error.message); toast("Approved."); return route(); }
+    if (b.dataset.ok) { if (!(await confirmBox("Approve " + em.org_name + "?", "They will be able to post listings. Each listing still needs your approval.", "Approve"))) return; const { error } = await sb.rpc("admin_review_employer", { p_user: id, p_approve: true, p_note: null }); if (error) return toast(error.message); await log("employer.approve", "user", id, { name: em.org_name }); toast("Approved."); return route(); }
     openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>${em.status === "approved" ? "Revoke" : "Reject"} ${esc(em.org_name)}</h2><p class="sub">${em.status === "approved" ? "Their live and pending listings will be closed. " : ""}The note below is shown to them.</p><div class="form-group"><label>Note (optional)</label><textarea id="nt" rows="3" maxlength="300"></textarea></div><button class="btn btn-danger" id="go" style="width:100%">${em.status === "approved" ? "Revoke" : "Reject"}</button>`);
-    $("x").onclick = closeModal; $("go").onclick = async () => { const { error } = await sb.rpc("admin_review_employer", { p_user: id, p_approve: false, p_note: $("nt").value.trim() || null }); if (error) return toast(error.message); closeModal(); toast("Done."); route(); };
+    $("x").onclick = closeModal; $("go").onclick = async () => { const { error } = await sb.rpc("admin_review_employer", { p_user: id, p_approve: false, p_note: $("nt").value.trim() || null }); if (error) return toast(error.message); await log(em.status === "approved" ? "employer.revoke" : "employer.reject", "user", id, { name: em.org_name, note: $("nt").value.trim() || null }); closeModal(); toast("Done."); route(); };
   };
 }
 
@@ -535,41 +586,11 @@ async function messagesView() {
       <div class="form-group"><label>Listing</label><select id="nl">${choices.map((o) => `<option value="${esc(o.id)}">${esc(o.title)}${o.company ? " · " + esc(o.company) : ""}</option>`).join("")}</select></div>
       <div class="form-group"><label>Title</label><input id="nt" maxlength="120"></div><div class="form-group"><label>Message</label><textarea id="nb" rows="4" maxlength="500"></textarea></div><button class="btn btn-submit" id="go">Send</button>`);
     $("x").onclick = closeModal;
-    $("go").onclick = async () => { const t = $("nt").value.trim(), bad = (s) => { const f = $("fm"); f.className = "message error"; f.textContent = s; }; if (!t) return bad("Add a title."); const r = await sb.rpc("send_opportunity_message", { p_opp: $("nl").value, p_title: t, p_body: $("nb").value.trim() || null }); if (r.error) return bad(r.error.message); closeModal(); toast("Sent to " + r.data + " applicant(s)."); route(); };
+    $("go").onclick = async () => { const t = $("nt").value.trim(), bad = (s) => { const f = $("fm"); f.className = "message error"; f.textContent = s; }; if (!t) return bad("Add a title."); const r = await sb.rpc("send_opportunity_message", { p_opp: $("nl").value, p_title: t, p_body: $("nb").value.trim() || null }); if (r.error) return bad(r.error.message); await log("message.send", "opportunity", $("nl").value, { subject: t, recipients: r.data }); closeModal(); toast("Sent to " + r.data + " applicant(s)."); route(); };
   };
 }
 
 /* ---------- Date helpers and listing review ---------- */
 function dateRows() {
   NiaCal.button($("dBar"), (r) => document.querySelectorAll("#view [data-at]").forEach((el) => (el.style.display = NiaCal.has(r, el.dataset.at) ? "" : "none")));
-}
-let chartRun = 0;
-async function drawChart(r) {
-  const run = ++chartRun, counts = {}, end = Date.parse(r.to + "T00:00:00Z");
-  let day = Math.max(Date.parse(r.from + "T00:00:00Z"), end - 365 * 864e5), total = 0;
-  const from = new Date(day).toISOString().slice(0, 10);
-  for (let i = 0; ; i += 1000) {
-    const { data, error } = await sb.from("applications").select("created_at").gte("created_at", from + "T00:00:00+03:00").lte("created_at", r.to + "T23:59:59.999+03:00").order("created_at").range(i, i + 999);
-    if (run !== chartRun || !$("ch")) return;
-    if (error) return toast(error.message);
-    data.forEach((a) => { const k = NiaCal.key(a.created_at); counts[k] = (counts[k] || 0) + 1; total++; });
-    if (data.length < 1000) break;
-  }
-  const days = []; for (; day <= end; day += 864e5) { const k = new Date(day).toISOString().slice(0, 10); days.push([k, counts[k] || 0]); }
-  const max = Math.max(1, ...days.map((x) => x[1]));
-  $("ch").innerHTML = days.map(([k, n]) => `<div style="height:${(n / max) * 100}%;flex:1;min-width:0" data-t="${k}: ${n}" title="${k}: ${n}"></div>`).join("");
-  $("chSum").textContent = `${total} applications, ${from} to ${r.to}`;
-}
-function reviewListing(o, E) {
-  const src = /^https?:\/\//i.test(o.source_url || "") ? o.source_url : "";
-  openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>${esc(o.title)}</h2><p class="sub">${esc(o.company)} · posted by ${esc(E[o.employer_id] || "employer")} · ${esc(o.status)}</p>
-    <dl class="dl">${[["Location", o.location], ["Type", o.type], ["Deadline", o.deadline ? dt(o.deadline) : "None"], ["Asks applicants for", (o.required_fields || []).map((k) => fields.find((f) => f.key === k)?.label || k).join(", ") || "Nothing extra"]].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
-    <p style="white-space:pre-wrap;margin:1rem 0">${esc(o.description)}</p>${src ? `<p><a href="${esc(src)}" target="_blank" rel="noopener noreferrer">Open source link</a></p>` : ""}
-    ${o.status === "pending" ? `<button class="btn btn-green" id="ok" style="width:100%">Approve and publish</button><button class="btn btn-ghost" id="no" style="width:100%;margin-top:.5rem">Decline</button>` : ""}`);
-  $("x").onclick = closeModal;
-  const set = async (status, action) => {
-    const { error } = await sb.from("opportunities").update({ status }).eq("id", o.id); if (error) return toast(error.message);
-    await log(action, "opportunity", o.id, { title: o.title }); closeModal(); toast(status === "published" ? "Approved." : "Declined."); route();
-  };
-  if ($("ok")) { $("ok").onclick = () => set("published", "opportunity.approve"); $("no").onclick = () => set("closed", "opportunity.decline"); }
 }

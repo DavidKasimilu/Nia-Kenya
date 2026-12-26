@@ -71,15 +71,20 @@ function dashboard() {
 }
 function show() { document.querySelectorAll(".seg button").forEach((b) => b.classList.toggle("on", b.dataset.v === tab)); return tab === "profile" ? showProfile() : tab === "listings" ? showListings() : showApplicants(); }
 
-async function loadListings() { const { data } = await sb.from("opportunities").select("*").eq("employer_id", user.id).order("created_at", { ascending: false }); listings = data || []; }
+let declined = {}; // listing id -> reason it was not approved (needs phase2.sql)
+async function loadListings() {
+  const [{ data }, rv] = await Promise.all([sb.from("opportunities").select("*").eq("employer_id", user.id).order("created_at", { ascending: false }), sb.from("listing_reviews").select("opportunity_id,reason,created_at").order("created_at")]);
+  listings = data || []; declined = Object.fromEntries((rv.data || []).map((x) => [x.opportunity_id, x.reason]));
+}
+const isDeclined = (o) => o.status === "closed" && !!declined[o.id];
 
 async function showListings() {
   const [, a] = await Promise.all([loadListings(), sb.from("applications").select("opportunity_id,status,created_at")]);
   const C = {}; (a.data || []).filter((x) => x.status !== "withdrawn").forEach((x) => (C[x.opportunity_id] = (C[x.opportunity_id] || 0) + 1));
   const mine = new Set(listings.map((o) => o.id)), late = (a.data || []).filter((x) => mine.has(x.opportunity_id) && x.status !== "withdrawn" && !ST.includes(x.status) && Date.now() - new Date(x.created_at) > 7 * 864e5).length;
   $("pane").innerHTML = `${late ? `<div class="message error">${late} applicant${late === 1 ? " has" : "s have"} waited over 7 days. Open Applicants and update their status.</div>` : ""}<div class="bar" style="justify-content:flex-end"><button class="btn btn-green" id="np"><i data-lucide="plus" class="icon"></i> Post a listing</button></div>
-    <div class="rows">${listings.map((o) => `<div class="r"><div class="grow"><h3>${esc(o.title)}</h3><p>${esc(o.location)} · ${esc(o.type)}${o.deadline ? " · closes " + dt(o.deadline) : ""} · ${C[o.id] || 0} applicant(s)</p></div>${badge(o.status === "published" ? "live" : o.status === "pending" ? "open" : o.status, SL[o.status])}
-      <div class="acts"><button class="ib" data-r="${esc(o.id)}"><i data-lucide="copy" class="icon"></i><span>Reuse</span></button><button class="ib" data-e="${esc(o.id)}"><i data-lucide="pencil" class="icon"></i><span>Edit</span></button>${o.status !== "closed" ? `<button class="ib" data-c="${esc(o.id)}"><i data-lucide="lock" class="icon"></i><span>Close</span></button>` : ""}<button class="ib d" data-d="${esc(o.id)}"><i data-lucide="trash-2" class="icon"></i><span>Delete</span></button></div></div>`).join("") || `<div class="empty">No listings yet. Post your first one. It goes live after a quick review.</div>`}</div>`;
+    <div class="rows">${listings.map((o) => `<div class="r"><div class="grow"><h3>${esc(o.title)}</h3><p>${esc(o.location)} · ${esc(o.type)}${o.deadline ? " · closes " + dt(o.deadline) : ""} · ${C[o.id] || 0} applicant(s)</p>${isDeclined(o) ? `<p style="color:var(--red)"><b>Not approved:</b> ${esc(declined[o.id])} Use "Fix and resubmit".</p>` : ""}</div>${isDeclined(o) ? badge("rejected", "Declined") : badge(o.status === "published" ? "live" : o.status === "pending" ? "open" : o.status, SL[o.status])}
+      <div class="acts"><button class="ib" data-r="${esc(o.id)}"><i data-lucide="copy" class="icon"></i><span>${isDeclined(o) ? "Fix and resubmit" : "Reuse"}</span></button>${isDeclined(o) ? "" : `<button class="ib" data-e="${esc(o.id)}"><i data-lucide="pencil" class="icon"></i><span>Edit</span></button>`}${o.status !== "closed" ? `<button class="ib" data-c="${esc(o.id)}"><i data-lucide="lock" class="icon"></i><span>Close</span></button>` : ""}<button class="ib d" data-d="${esc(o.id)}"><i data-lucide="trash-2" class="icon"></i><span>Delete</span></button></div></div>`).join("") || `<div class="empty">No listings yet. Post your first one. It goes live after a quick review.</div>`}</div>`;
   icons(); $("np").onclick = () => listingForm();
   $("pane").onclick = async (e) => {
     const b = e.target.closest("button[data-r],button[data-e],button[data-c],button[data-d]"); if (!b) return; const o = listings.find((x) => x.id === (b.dataset.r || b.dataset.e || b.dataset.c || b.dataset.d));
