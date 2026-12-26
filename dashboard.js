@@ -15,7 +15,7 @@ function coHtml(o) { return o.logo_url ? `<div class="co lg"><img src="${esc(o.l
 function ago(iso) { const d = Math.floor((Date.now() - new Date(iso)) / 864e5); return d <= 0 ? "Today" : d === 1 ? "1 day ago" : d < 30 ? d + " days ago" : new Date(iso).toLocaleDateString("en-KE", { day: "numeric", month: "short" }); }
 function isOpen(o) { return o.status !== "closed" && (!o.deadline || new Date(o.deadline) > new Date()); }
 function avatarHtml(p, email) { const n = (p?.full_name || email || "?").trim()[0].toUpperCase(); return p?.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" onerror="this.replaceWith(document.createTextNode('${esc(n)}'))">` : esc(n); }
-const closeAll = () => ["applyModal", "reportModal", "payModal", "alertModal"].forEach((m) => $(m).classList.add("hidden"));
+const closeAll = () => ["jobModal", "applyModal", "reportModal", "payModal", "alertModal"].forEach((m) => $(m).classList.add("hidden"));
 
 document.addEventListener("DOMContentLoaded", async () => {
   if (!sb) return;
@@ -46,11 +46,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("searchClear").onclick = () => { $("searchInput").value = ""; $("locationFilterInput").value = ""; dot(); loadFeed(true); };
   $("moreBtn").onclick = () => loadFeed(false); $("alertOpen").onclick = () => openAlert(false);
   $("feed").onclick = (e) => {
-    const b = e.target.closest("[data-apply],[data-save],[data-report]"); if (!b) return;
-    if (b.dataset.apply) openApply(b.dataset.apply); else if (b.dataset.save) toggleSave(b.dataset.save); else openReport(b.dataset.report);
+    const b = e.target.closest("[data-view],[data-save],[data-report]");
+    if (!b) { const c = e.target.closest("article[data-id]"); if (c && !e.target.closest("a,button")) openJob(c.dataset.id); return; }
+    if (b.dataset.view) openJob(b.dataset.view); else if (b.dataset.save) toggleSave(b.dataset.save); else openReport(b.dataset.report);
   };
   ["applyClose", "applyCancel"].forEach((id) => ($(id).onclick = closeAll)); ["reportClose", "reportCancel", "payClose", "alertClose"].forEach((id) => ($(id).onclick = closeAll)); $("payGo").onclick = startPayment;
-  ["applyModal", "reportModal", "payModal", "alertModal"].forEach((m) => ($(m).onclick = (e) => { if (e.target === $(m)) closeAll(); }));
+  $("jobClose").onclick = closeAll;
+  ["jobModal", "applyModal", "reportModal", "payModal", "alertModal"].forEach((m) => ($(m).onclick = (e) => { if (e.target === $(m)) closeAll(); }));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
   $("applyForm").onsubmit = submitApply; $("reportForm").onsubmit = submitReport;
   $("reportReason").innerHTML = `<option value="">Select a reason…</option>` + Object.entries(REASONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
@@ -92,12 +94,28 @@ function render() {
 
 function card(o) {
   const done = state.applied.has(o.id), open = isOpen(o), sv = state.saved.has(o.id);
-  const btn = done ? `<span class="badge"><i data-lucide="check" class="icon"></i> Applied</span>` : open ? `<button class="btn btn-primary" data-apply="${esc(o.id)}">Apply <i data-lucide="arrow-right" class="icon"></i></button>` : `<span class="badge gray">Closed</span>`;
-  return `<article class="job"><div class="job-top">${coHtml(o)}<div><h3>${esc(o.title)}</h3><div class="company">${esc(o.company)}</div></div>
+  const btn = done ? `<span class="badge"><i data-lucide="check" class="icon"></i> Applied</span>` : open ? `<button class="btn btn-primary" data-view="${esc(o.id)}">View details <i data-lucide="arrow-right" class="icon"></i></button>` : `<span class="badge gray">Closed</span>`;
+  return `<article class="job" data-id="${esc(o.id)}"><div class="job-top">${coHtml(o)}<div><h3><button type="button" class="job-link" data-view="${esc(o.id)}">${esc(o.title)}</button></h3><div class="company">${esc(o.company)}</div></div>
   <div class="tools"><button class="tool${sv ? " on" : ""}" data-save="${esc(o.id)}" aria-label="${sv ? "Remove from saved" : "Save listing"}" title="${sv ? "Saved" : "Save"}"><i data-lucide="bookmark" class="icon"></i></button><button class="tool" data-share="${esc(o.id)}" aria-label="Share on WhatsApp" title="Share on WhatsApp"><i data-lucide="share-2" class="icon"></i></button><button class="tool" data-report="${esc(o.id)}" aria-label="Report listing" title="Report"><i data-lucide="flag" class="icon"></i></button></div></div>
   <div class="meta"><span><i data-lucide="map-pin" class="icon"></i>${esc(o.location)}</span><span><i data-lucide="tag" class="icon"></i>${esc(o.type)}</span><span><i data-lucide="clock" class="icon"></i>${ago(o.created_at)}</span>${o.deadline ? `<span><i data-lucide="calendar" class="icon"></i>Closes ${new Date(o.deadline).toLocaleDateString("en-KE", { day: "numeric", month: "short" })}</span>` : ""}</div>
   ${o.verified_at ? `<div style="margin:.4rem 0"><span class="badge"><i data-lucide="badge-check" class="icon"></i> Verified ${new Date(o.verified_at).toLocaleDateString("en-KE", { day: "numeric", month: "short" })}</span>${/^https?:\/\//i.test(o.source_url || "") ? ` <a href="${esc(o.source_url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;font-size:.85rem">Source</a>` : ""}</div>` : ""}
   <p class="desc">${esc(o.description)}</p><div class="job-foot"><span style="display:flex;gap:.4rem;flex-wrap:wrap"><span class="badge gray">${esc(o.type)}</span>${o.featured ? `<span class="badge"><i data-lucide="star" class="icon"></i> Featured</span>` : ""}</span>${btn}</div></article>`;
+}
+
+function openJob(id) {
+  const o = state.items.find((x) => String(x.id) === String(id)); if (!o) return;
+  const done = state.applied.has(o.id), open = isOpen(o), day = (d) => new Date(d).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" });
+  const asks = (o.required_fields || []).map((k) => state.fields[k]?.label).filter(Boolean);
+  const facts = [["Location", o.location], ["Type", o.type], ["Posted", ago(o.created_at)], ["Closes", o.deadline ? day(o.deadline) : "No deadline given"]];
+  $("jobBody").innerHTML = `<div class="job-top">${coHtml(o)}<div><h2 id="jobTitle">${esc(o.title)}</h2><div class="company">${esc(o.company)}</div></div></div>
+    <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+    ${o.verified_at ? `<p class="job-ver"><span class="badge"><i data-lucide="badge-check" class="icon"></i> Verified ${day(o.verified_at)}</span>${/^https?:\/\//i.test(o.source_url || "") ? ` <a href="${esc(o.source_url)}" target="_blank" rel="noopener noreferrer">View source</a>` : ""}</p>` : ""}
+    <h3>About this opportunity</h3><p class="job-desc">${esc(o.description)}</p>
+    ${asks.length ? `<h3>You will be asked for</h3><ul class="job-asks">${asks.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
+    <p class="fine">Never pay an employer to be considered. If a listing asks for money, report it.</p>`;
+  $("jobBar").innerHTML = done ? `<span class="badge"><i data-lucide="check" class="icon"></i> Applied</span>` : open ? `<button class="btn btn-primary btn-lg" id="jobApply">Apply <i data-lucide="arrow-right" class="icon"></i></button>` : `<span class="badge gray">Closed</span>`;
+  if ($("jobApply")) $("jobApply").onclick = () => { closeAll(); openApply(o.id); };
+  $("jobModal").classList.remove("hidden"); $("jobBody").scrollTop = 0; $("jobClose").focus(); icons();
 }
 
 async function toggleSave(id) {

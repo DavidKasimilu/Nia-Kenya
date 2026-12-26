@@ -44,6 +44,7 @@ async function route() {
   if (!isAdmin && ["employers", "programs", "affiliates", "billing", "fields", "avatars", "announcements", "audit"].includes(v)) v = "overview";
   document.querySelectorAll("#nav a[data-v]").forEach((a) => a.classList.toggle("on", a.dataset.v === v));
   document.querySelectorAll("#nav .grp").forEach((b) => b.classList.toggle("on", GROUPS.find((x) => x.id === b.dataset.g).items.some((i) => i[0] === v))); closePop();
+  $("moreNav")?.classList.toggle("on", !["overview", "opportunities", "applications", "users", "avatars"].includes(v));
   $("view").onclick = null; $("view").innerHTML = empty("Loading…");
   try { await views[v](); } catch (e) { $("view").innerHTML = empty("Something went wrong: " + e.message); }
   $("view").insertAdjacentHTML("afterbegin", `<div class="page-bar"><h1>${esc({ fields: "Applicant details", audit: "Audit log", opportunities: "Listings", applications: "Applicants" }[v] || v[0].toUpperCase() + v.slice(1))}</h1><button class="rfb" id="rf" aria-label="Refresh" title="Refresh"><i data-lucide="refresh-cw" class="icon"></i></button></div>`);
@@ -189,7 +190,7 @@ async function applications() {
   };
   $("appRows").onclick = (e) => { if (e.target.closest(".ck")) return; const r = e.target.closest("[data-a]"); if (r) appDetail(list.find((x) => x.id === r.dataset.a), P[list.find((x) => x.id === r.dataset.a).user_id] || {}); };
   $("csv").onclick = () => {
-    const keys = [...new Set(list.flatMap((x) => Object.keys(x.answers || {})))], q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const keys = [...new Set(list.flatMap((x) => Object.keys(x.answers || {})))], q = (v) => { let t = String(v ?? ""); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return `"${t.replace(/"/g, '""')}"`; };
     const rows = [["Listing", "Company", "Name", "Email", "Phone", "Status", "Applied", ...keys]].concat(list.map((x) => [x.opportunities?.title, x.opportunities?.company, P[x.user_id]?.full_name, x.user_email, P[x.user_id]?.phone, x.status, new Date(x.created_at).toISOString().slice(0, 10), ...keys.map((k) => (x.answers || {})[k])]));
     const url = URL.createObjectURL(new Blob(["\ufeff" + rows.map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv" }));
     Object.assign(document.createElement("a"), { href: url, download: "nia-applicants.csv" }).click(); URL.revokeObjectURL(url);
@@ -200,11 +201,11 @@ function appDetail(a, p) {
   const rows = [["Email", a.user_email], ["Phone", p.phone], ["WhatsApp", p.whatsapp], ["County", p.county], ["Institution", p.institution], ["Course", p.course]].filter((r) => r[1]);
   openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>${esc(p.full_name || a.user_email)}</h2><p class="sub">${esc(a.opportunities?.title || "")} · applied ${dt(a.created_at)}</p>
   <dl class="dl">${rows.map((r) => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join("")}${Object.entries(a.answers || {}).map(([k, v]) => `<dt>${esc(label(k))}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
-  ${cv ? `<button class="btn btn-ghost btn-sm" id="cvOpen"><i data-lucide="file-text" class="icon"></i> Open CV</button>` : ""}
+  ${cv ? `<button class="btn btn-ghost btn-sm" id="cvOpen"><i data-lucide="file-text" class="icon"></i> View CV</button>` : ""}
   <div class="form-group" style="margin-top:1rem"><label>Status</label><select id="aSt">${(a.status === "withdrawn" ? [...ST, "withdrawn"] : ST).map((s) => `<option ${a.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
   <div class="form-group"><label>Private notes</label><textarea id="aNote" rows="3">${esc(a.admin_notes)}</textarea></div><div class="form-group"><label style="font-weight:500"><input type="checkbox" id="aPlaced" ${a.placed_at ? "checked" : ""}> Student got the place</label></div><button class="btn btn-submit" id="aSave">Save</button>`);
   $("x").onclick = closeModal;
-  if (cv) $("cvOpen").onclick = async () => { const w = window.open("", "_blank"), { data, error } = await sb.storage.from("resumes").createSignedUrl(resumePath(cv), 300); if (error) { w && w.close(); return toast("Could not open CV."); } w.location = data.signedUrl; };
+  if (cv) $("cvOpen").onclick = () => NiaCV.open({ sb, path: resumePath(cv), name: p.full_name || a.user_email });
   $("aSave").onclick = async () => { const { error } = await sb.from("applications").update({ status: $("aSt").value, admin_notes: $("aNote").value.trim() || null, placed_at: $("aPlaced").checked ? a.placed_at || new Date().toISOString() : null }).eq("id", a.id); if (error) return toast(error.message); await log("application.update", "application", a.id, { status: $("aSt").value }); closeModal(); toast("Saved."); route(); };
 }
 
@@ -402,6 +403,23 @@ const GROUPS = [
   { id: "money", label: "Money", icon: "wallet", items: [["billing", "Billing", "wallet", 1], ["affiliates", "Affiliates", "handshake", 1]] },
   { id: "plat", label: "Platform", icon: "settings-2", items: [["announcements", "Announcements", "megaphone", 1], ["audit", "Audit log", "scroll-text", 1]] },
 ];
+// Phones get five fixed places: Overview, Listings, Applicants, People and More.
+function buildPhoneNav(nav, sp) {
+  const people = nav.querySelector('.grp[data-g="ppl"]');
+  [["opportunities", "Listings", "briefcase"], ["applications", "Applicants", "inbox"]].forEach(([v, label, icon]) => {
+    const a = document.createElement("a"); a.href = "#" + v; a.dataset.v = v; a.className = "m-only";
+    a.innerHTML = `<i data-lucide="${icon}" class="icon"></i><span>${label}</span>`; nav.insertBefore(a, people || sp);
+  });
+  const more = document.createElement("button"); more.className = "m-only"; more.id = "moreNav";
+  more.innerHTML = `<i data-lucide="menu" class="icon"></i><span>More</span>`;
+  more.onclick = (e) => {
+    e.stopPropagation();
+    const rest = GROUPS.filter((g) => g.id !== "ppl").flatMap((g) => g.items.filter((i) => (!i[3] || isAdmin) && !["opportunities", "applications"].includes(i[0])));
+    togglePop(more, rest, "more", `<a href="dashboard.html"><i data-lucide="arrow-left" class="icon"></i>Student view</a><button type="button" id="popOut"><i data-lucide="log-out" class="icon"></i>Sign out</button>`);
+    if ($("popOut")) $("popOut").onclick = () => $("logoutBtn").click();
+  };
+  nav.appendChild(more);
+}
 const closePop = () => { const p = $("navPop"); if (p) p.classList.add("hidden"); };
 function buildNav() {
   const nav = $("nav"), sp = nav.querySelector(".sp");
@@ -412,13 +430,14 @@ function buildNav() {
     b.onclick = (e) => { e.stopPropagation(); togglePop(b, items); };
     nav.insertBefore(b, sp);
   });
+  buildPhoneNav(nav, sp);
   document.addEventListener("click", closePop); window.addEventListener("resize", closePop); nav.addEventListener("scroll", closePop);
   icons();
 }
-function togglePop(btn, items) {
-  const pop = $("navPop"); if (!pop.classList.contains("hidden") && pop.dataset.for === btn.dataset.g) return closePop();
-  const cur = location.hash.slice(1) || "overview"; pop.dataset.for = btn.dataset.g;
-  pop.innerHTML = items.map((i) => `<a href="#${i[0]}" class="${cur === i[0] ? "on" : ""}"><i data-lucide="${i[2]}" class="icon"></i>${i[1]}</a>`).join("");
+function togglePop(btn, items, key = btn.dataset.g, extra = "") {
+  const pop = $("navPop"); if (!pop.classList.contains("hidden") && pop.dataset.for === key) return closePop();
+  const cur = location.hash.slice(1) || "overview"; pop.dataset.for = key;
+  pop.innerHTML = items.map((i) => `<a href="#${i[0]}" class="${cur === i[0] ? "on" : ""}"><i data-lucide="${i[2]}" class="icon"></i>${i[1]}</a>`).join("") + extra;
   pop.classList.remove("hidden"); icons();
   const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
   if (innerWidth <= 860) { pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; pop.style.top = Math.max(8, r.top - h - 8) + "px"; }

@@ -7,3 +7,5 @@
 .pill{font-size:.7rem;font-weight:700;letter-spacing:.06em;background:var(--green);color:#fff;padding:.2rem .55rem;border-radius:6px}
 .emp-top{display:flex;align-items:center;gap:.6rem;margin-left:0}
 .b-live{background:var(--green-50);color:var(--green-ink)}
+.pick-all{display:flex;align-items:center;gap:.5rem;min-height:44px;cursor:pointer;font-size:.9rem}
+.toolbar .pick-all input{flex:none;min-width:0;width:18px;height:18px;accent-color:var(--green)}

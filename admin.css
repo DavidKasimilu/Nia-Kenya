@@ -50,3 +50,13 @@ aside .wordmark,.nv .sp{display:none}
 .navpop a{display:flex;align-items:center;gap:.65rem;padding:.6rem .75rem;border-radius:9px;font-size:.9rem;color:var(--ink)}.navpop a:hover{background:var(--soft)}.navpop a.on{background:var(--green-50);color:var(--green-ink);font-weight:600}
 @media (max-width:860px){.nv .chev{display:none}.nv a span,.nv button span{display:block}}
 .ck{width:18px;height:18px;accent-color:var(--green);flex:none}
+.nv .m-only{display:none}
+@media (max-width:860px){
+.nv{overflow:visible}
+.nv a,.nv button{flex:1 1 0;min-width:0;width:auto}
+.nv .m-only{display:flex}
+.nv a.m-only.on,.nv button.m-only.on{background:var(--green);color:#fff}
+.nv .grp:not([data-g="ppl"]),.nv a[href="dashboard.html"],.nv #logoutBtn{display:none}
+.navpop{max-height:70vh;overflow-y:auto}
+.navpop button{display:flex;align-items:center;gap:.65rem;width:100%;padding:.6rem .75rem;border:0;background:none;border-radius:9px;font-size:.9rem;color:var(--red);cursor:pointer}
+}

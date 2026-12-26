@@ -96,6 +96,18 @@ document.addEventListener("DOMContentLoaded", () => {
   if (tabSignUp) tabSignUp.addEventListener("click", showSignUpView);
   if (backToSignupBtn) backToSignupBtn.addEventListener("click", showSignUpView);
 
+  // Arriving from the employers page: open the form straight away, worded for employers.
+  const query = new URLSearchParams(location.search);
+  if (query.get("next") === "employer" && openModalBtn) {
+    setTimeout(() => {
+      openModalBtn.click(); // also starts the device check
+      if (query.get("auth") !== "signin") showSignUpView();
+      const sub = authModal?.querySelector(".modal-sub");
+      if (sub) sub.textContent = "Employer account: sign up or sign in, then tell us about your organisation.";
+    }, 0);
+    closeModalBtn?.addEventListener("click", () => { try { localStorage.removeItem("nia_next"); } catch (e) {} });
+  }
+
   // Cloudflare Worker
   const GATEWAY_URL = "https://nia-gateway.davidkasimilu71.workers.dev";
   const EDGE_KEY = "cf-worker-edge-managed";
