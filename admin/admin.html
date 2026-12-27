@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script src="/shared/shared-config.js"></script>
+  <title>Admin | Nia</title>
+  <meta name="robots" content="noindex" /><meta name="theme-color" content="#000000" />
+  <link rel="icon" type="image/x-icon" href="/assets/favicon/favicon.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+  <link rel="stylesheet" href="/shared/shared-base.css" /><link rel="stylesheet" href="/shared/shared-dashboard.css" /><link rel="stylesheet" href="/shared/shared-shell.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="/shared/shared-ui.css" />
+</head>
+<body>
+  <script src="/shared/shared-ui.js"></script>
+  <div class="shell">
+    <aside>
+      <a href="/admin/admin.html" class="wordmark" aria-label="Nia admin"><img src="/assets/images/logo1-tight.png" alt="Nia" width="38" height="38" /><span class="tag">ADMIN</span></a>
+      <button type="button" class="side-search" id="sideSearch"><i data-lucide="search" class="icon"></i><span>Search</span><kbd>/</kbd></button>
+      <nav class="nv" id="nav">
+        <a href="#overview" data-v="overview"><i data-lucide="layout-dashboard" class="icon"></i><span>Overview</span></a>
+        <span class="sp"></span>
+        <a href="/student/student-dashboard.html"><i data-lucide="arrow-left" class="icon"></i><span>Student view</span></a>
+        <button id="logoutBtn"><i data-lucide="log-out" class="icon"></i><span>Sign out</span></button>
+      </nav>
+    </aside>
+    <div class="navpop hidden" id="navPop"></div>
+    <main class="main" id="view"><div class="sk-list" role="status" aria-label="Loading"><i></i><i></i><i></i></div></main>
+  </div>
+  <div id="modal" class="modal-overlay hidden" role="dialog" aria-modal="true"><div class="modal sheet m-lg" id="modalBody"></div></div>
+  <script src="/shared/shared-calendar.js"></script>
+  <script src="/shared/shared-cv-viewer.js"></script>
+  <script src="/admin/admin.js"></script>
+  <script src="/admin/admin-features.js"></script>
+  <!-- Lucide icons. For SRI: curl -s <URL> | openssl dgst -sha384 -binary | openssl base64 -A, then add integrity + crossorigin -->
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <script>if(window.lucide)lucide.createIcons();window.__icons=()=>window.lucide&&lucide.createIcons();</script>
+</body>
+</html>

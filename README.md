@@ -11,6 +11,7 @@
 
 ## Table of Contents
 - [Project Overview](#project-overview)
+- [Project Structure](#project-structure)
 - [Key Features](#key-features)
 - [System Architecture & Stack](#system-architecture--stack)
 - [Database Schema & Security (RLS)](#database-schema--security-rls)
@@ -26,6 +27,27 @@ Tertiary students in emerging regions face significant friction in discovering v
 1. **Centralized Discovery:** Consolidated listings of verified opportunities filtered by industry, location, and contract type.
 2. **Simplified Application Pipelines:** One-click application tracking linked directly to the student's profile and curriculum vitae (CV).
 3. **Institutional Governance:** Granular administrator controls to audit listings, manage student submissions, and enforce account suspensions or data pruning.
+
+---
+
+## Project Structure
+
+Files are named after the folder they are in. All links start with `/`, so serve the site from the repository root (VS Code Live Server works).
+
+| Folder | What is in it |
+| :--- | :--- |
+| root | `index.html` (home), `404.html` (also forwards old page addresses), `sw.js`, `manifest.webmanifest`, `CNAME` |
+| `landing/` | Home page styles and scripts. Add real logos and quotes in `landing-proof.js` |
+| `auth/` | Sign in, captcha, password reset |
+| `student/` | Opportunities, profile, messages, programs, CV builder |
+| `employer/` | Employer dashboard and the public employers page |
+| `admin/` | Admin dashboard |
+| `listing/` | Public page for one listing |
+| `legal/` | Privacy, terms, contact |
+| `shared/` | Design system, shared components, `shared-config.js` (gateway address and public key) |
+| `database/` | SQL for Supabase. Run in number order |
+| `worker/` | Cloudflare Worker gateway (deployed separately) |
+| `tools/` | Maintenance scripts |
 
 ---
 

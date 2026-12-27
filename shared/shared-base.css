@@ -1,0 +1,99 @@
+/* Nia design system: true black + white + green. Change --green* to retune the brand. */
+:root{--ink:#000;--ink-2:#3f3f46;--mute:#71717a;--line:#e4e4e7;--paper:#fff;--soft:#fafafa;
+--green:#08882b;--green-ink:#066c22;--green-50:#ecf8ef;--red:#dc2626;--red-50:#fef2f2;--r:12px;
+--font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+/* Tokens: spacing, corners, shadow, smallest touch size */
+--s1:.25rem;--s2:.5rem;--s3:.75rem;--s4:1rem;--s5:1.5rem;--s6:2rem;--r-sm:10px;--r-lg:16px;--shadow:0 8px 24px rgba(0,0,0,.08);--tap:44px}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--font);color:var(--ink);background:var(--paper);line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+.hidden{display:none!important}
+.container{width:min(1120px,100% - 2rem);margin-inline:auto}
+.icon{width:1.1em;height:1.1em;stroke-width:2;flex:none}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;padding:.7rem 1.15rem;border-radius:10px;border:1px solid transparent;font-weight:600;font-size:.95rem;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.6;cursor:not-allowed}
+/* One button rule: green = the main action, outline = everything else, red = destructive. */
+.btn-primary,.btn-submit,.btn-green{background:var(--green);color:#fff}
+.btn-primary:hover,.btn-submit:hover,.btn-green:hover{background:var(--green-ink)}
+.btn-ghost{background:transparent;border-color:var(--line);color:var(--ink)}
+.btn-ghost:hover{border-color:var(--ink)}
+.btn-danger,.btn.danger{background:var(--red-50);color:var(--red);border-color:#fecaca}
+.btn-danger:hover,.btn.danger:hover{border-color:var(--red)}
+.btn-lg{padding:.9rem 1.5rem;font-size:1rem}
+.btn-submit{width:100%;margin-top:.5rem}
+.badge{display:inline-flex;align-items:center;gap:.35rem;padding:.2rem .6rem;border-radius:999px;font-size:.75rem;font-weight:600;background:var(--green-50);color:var(--green-ink)}
+
+/* Forms */
+.form-group{margin-bottom:1rem}
+:where(input:not([type=checkbox],[type=radio],[type=file],[type=hidden],[type=range],[type=color]),select,textarea){font-family:inherit;font-size:.95rem;color:var(--ink);padding:.65rem .85rem;min-height:var(--tap);border:1px solid var(--line);border-radius:var(--r-sm);background-color:#fff}
+:where(textarea){line-height:1.5;resize:vertical}
+/* !important so that a later "background" shorthand cannot remove the arrow */
+select:not([multiple]):not([size]){appearance:none;-webkit-appearance:none;padding-right:2.4rem!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2352525b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right .7rem center!important;background-size:1.05rem!important;cursor:pointer}
+:where(input[type=file]){font-size:.9rem;max-width:100%;color:var(--mute)}
+input[type=file]::file-selector-button{font:600 .88rem var(--font);color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:var(--r-sm);padding:.6rem .9rem;margin-right:.75rem;min-height:var(--tap);cursor:pointer}
+input[type=file]::file-selector-button:hover{border-color:var(--ink)}
+:where(input[type=checkbox],input[type=radio]){accent-color:var(--green)}
+.form-group label{display:block;font-size:.85rem;font-weight:600;margin-bottom:.35rem}
+.form-group input:not([type=checkbox],[type=radio],[type=file]),.form-group select,.form-group textarea{width:100%}
+:where(input,select,textarea):focus-visible{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(8,136,43,.18)}
+.message{padding:.7rem .9rem;border-radius:10px;font-size:.88rem;margin-bottom:1rem}
+.message.error{background:var(--red-50);color:var(--red)}
+.message.success,.message.info{background:var(--green-50);color:var(--green-ink)}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(0,0,0,.55);backdrop-filter:blur(4px)}
+.modal{position:relative;width:100%;max-width:420px;max-height:92vh;overflow:auto;background:#fff;border-radius:16px;padding:2rem 1.5rem 1.5rem;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+.close-btn{position:absolute;top:.75rem;right:.75rem;width:2.25rem;height:2.25rem;border:0;border-radius:8px;background:transparent;cursor:pointer;color:var(--mute);display:grid;place-items:center}
+.close-btn:hover{background:var(--soft);color:var(--ink)}
+.modal-brand{font-size:1.4rem;font-weight:800;letter-spacing:-.03em;margin-bottom:.25rem}
+.modal-sub{color:var(--mute);font-size:.9rem;margin-bottom:1.25rem}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:.25rem;padding:.25rem;background:var(--soft);border:1px solid var(--line);border-radius:10px;margin-bottom:1.25rem}
+.tab-btn{padding:.55rem;border:0;border-radius:8px;background:transparent;font-weight:600;font-size:.9rem;color:var(--mute);cursor:pointer}
+.tab-btn.active{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.consent{display:flex;gap:.6rem;align-items:flex-start;font-size:.82rem;color:var(--ink-2);margin:.25rem 0 .75rem}.consent input{margin-top:.2rem;accent-color:var(--green);width:16px;height:16px;flex:none}.consent a{text-decoration:underline;color:var(--green-ink)}
+.forgot{display:block;text-align:right;font-size:.82rem;color:var(--mute);text-decoration:underline;margin:-.25rem 0 .5rem}
+.otp-title{font-size:1.2rem;text-align:center}
+.otp-desc{text-align:center;color:var(--mute);font-size:.9rem;margin:.35rem 0 1.25rem}
+.otp-input{text-align:center;letter-spacing:.4em;font-size:1.3rem!important;font-weight:700}
+.otp-footer{display:flex;justify-content:center;gap:.6rem;margin-top:1rem;font-size:.85rem}
+.link-btn{background:none;border:0;color:var(--green-ink);font-weight:600;cursor:pointer;text-decoration:underline}
+.dot-separator{color:var(--line)}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* Logos */
+.brand,.auth-brand,.wordmark{display:inline-flex;align-items:center;gap:.6rem}
+.brand img,.wordmark img,.auth-brand img,.modal-logo img{display:block;height:auto}
+.modal-logo{margin-bottom:.5rem}
+.cf-ts{display:flex;justify-content:center}.cf-ts:not(:empty){margin-bottom:1rem}
+.cap-wait{opacity:.55;cursor:not-allowed}.btn.cap-wait{background:#a1a1aa;color:#fff}
+.cap-toast{position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%);background:#000;color:#fff;padding:.75rem 1.1rem;border-radius:10px;font-size:.9rem;z-index:300;max-width:90vw;text-align:center}
+
+/* Public page header (landing, employers, listing, CV builder, legal-style pages) */
+.nav{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.92);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav-in{display:flex;align-items:center;justify-content:space-between;gap:.75rem;min-height:64px}
+.nav-cta{display:flex;gap:.5rem;align-items:center}
+.nav .btn{border-radius:99px}
+.brand span{font-weight:800;font-size:1.25rem;letter-spacing:-.03em}
+
+/* Loading placeholder and empty states */
+.sk-list{display:grid;gap:.75rem;grid-column:1/-1}
+.sk-list i{display:block;height:72px;border-radius:14px;background:linear-gradient(90deg,#f4f4f5,#fafafa,#f4f4f5);background-size:200% 100%;animation:nia-sk 1.2s infinite}
+@keyframes nia-sk{to{background-position:-200% 0}}
+.empty a{color:var(--green-ink);text-decoration:underline;font-weight:600}
+
+/* Touch screens: everything tappable is at least 44px */
+@media (pointer:coarse){
+.btn,.btn-sm,.chip,.tab-btn,.menu-btn,.close-btn,.icon-btn,.ib,.rfb,summary,.link-btn{min-height:var(--tap)}
+.menu-btn,.close-btn,.icon-btn,.ib,.rfb{min-width:var(--tap)}
+footer a,.forgot,.auth-back,.auth-foot a{display:inline-flex;align-items:center;min-height:var(--tap);padding-inline:.2rem}
+.forgot{justify-content:flex-end;width:100%}
+body .chip,body .tb-btn{min-height:var(--tap)}
+body .tb-btn{min-width:var(--tap)}
+.brand{min-height:var(--tap);min-width:var(--tap)}
+}

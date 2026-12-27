@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script src="/shared/shared-config.js"></script>
+  <title>Employer | Nia</title>
+  <meta name="robots" content="noindex" /><meta name="theme-color" content="#000000" />
+  <link rel="icon" type="image/x-icon" href="/assets/favicon/favicon.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+  <link rel="stylesheet" href="/shared/shared-base.css" /><link rel="stylesheet" href="/shared/shared-dashboard.css" /><link rel="stylesheet" href="/shared/shared-shell.css" /><link rel="stylesheet" href="/employer/employer.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="/shared/shared-ui.css" />
+</head>
+<body>
+  <script src="/shared/shared-ui.js"></script>
+  <div class="shell" id="shell">
+    <aside id="side" class="hidden">
+      <a href="/employer/employer.html" class="wordmark" aria-label="Nia employers"><img src="/assets/images/logo1-tight.png" alt="Nia" width="38" height="38" /><span class="tag">EMPLOYER</span></a>
+      <nav class="nv" id="nav"></nav>
+    </aside>
+    <div class="navpop hidden" id="navPop"></div>
+    <main class="main" id="view"><div class="sk-list" role="status" aria-label="Loading"><i></i><i></i><i></i></div></main>
+  </div>
+  <div id="modal" class="modal-overlay hidden" role="dialog" aria-modal="true"><div class="modal sheet m-lg" id="modalBody"></div></div>
+  <script src="/shared/shared-calendar.js"></script>
+  <script src="/shared/shared-cv-viewer.js"></script>
+  <script src="/employer/employer.js"></script>
+  <!-- Lucide icons. For SRI run: node tools/add-sri.mjs -->
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <script>if(window.lucide)lucide.createIcons();window.__icons=()=>window.lucide&&lucide.createIcons();</script>
+</body>
+</html>

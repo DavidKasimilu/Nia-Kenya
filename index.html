@@ -3,38 +3,42 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script src="/shared/shared-config.js"></script>
   <title>Nia | Jobs, internships and attachments for Kenyan graduates</title>
   <meta name="description" content="Nia connects Kenyan graduates and students with verified entry-level jobs, internships and industrial attachments. Create a profile once and apply in a tap." />
   <meta name="theme-color" content="#000000" />
-  <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="assets/favicon/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/assets/favicon/apple-touch-icon.png" />
   <meta property="og:title" content="Nia | Opportunities for Kenyan graduates" />
-  <meta property="og:description" content="Verified jobs, internships and attachments. Apply in a tap." />
+  <meta property="og:description" content="Jobs, internships and attachments, reviewed by Nia." />
   <meta property="og:type" content="website" />
-  <link rel="icon" type="image/x-icon" href="assets/favicon/favicon.ico" />
-  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon/favicon-32x32.png" />
-  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon/favicon-16x16.png" />
-  <link rel="apple-touch-icon" sizes="192x192" href="assets/favicon/android-chrome-192x192.png" />
+  <link rel="icon" type="image/x-icon" href="/assets/favicon/favicon.ico" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="/assets/favicon/android-chrome-192x192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
-  <link rel="stylesheet" href="base.css" />
-  <link rel="stylesheet" href="landing.css" />
-  <script src="ref.js"></script>
+  <link rel="stylesheet" href="/shared/shared-base.css" />
+  <link rel="stylesheet" href="/landing/landing.css" />
+  <script src="/landing/landing-referral.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <link rel="stylesheet" href="ui.css" /><link rel="stylesheet" href="landing-modern.css" />
+  <link rel="stylesheet" href="/shared/shared-ui.css" />
 </head>
 <body>
-  <script src="ui.js"></script>
+  <script src="/shared/shared-ui.js"></script>
 
   <header class="nav">
     <div class="container nav-in">
-      <a href="#top" class="brand" aria-label="Nia home"><img src="assets/images/logo1-tight.png" alt="Nia" width="40" height="40" /></a>
+      <a href="#top" class="brand" aria-label="Nia home"><img src="/assets/images/logo1-tight.png" alt="Nia" width="40" height="40" /></a>
       <nav class="nav-links" id="navLinks" aria-label="Main">
         <a href="#opportunities">Opportunities</a>
-        <a href="#how">How it works</a>
-        <a href="#why">Why Nia</a>
+        <a href="#verify">Verification</a>
+        <a href="#price">Price</a>
+        <a href="#about">About</a>
         <a href="#faq">FAQ</a>
+        <a href="/employer/employer-landing.html" class="nav-emp">Employers</a>
+        <button type="button" class="nav-signin" data-open-auth="signin">Sign in</button>
       </nav>
       <div class="nav-cta">
         <button id="openModalBtn" class="btn btn-ghost">Sign in</button>
@@ -45,62 +49,101 @@
   </header>
 
   <main id="top">
-    <div class="container hero">
-      <div>
+    <div class="container hero" id="opportunities">
+      <div class="hero-copy">
         <h1>With us you have <em>somewhere to start.</em></h1>
-        <p class="lead">Nia brings entry-level jobs, internships and industrial attachments for Kenyan graduates and students into one trusted place. Build your profile once, then apply in a tap.</p>
-        <div class="hero-cta">
-          <button class="btn btn-green btn-lg" data-open-auth="signup">Create free account <i data-lucide="arrow-right" class="icon"></i></button>
-          <button class="btn btn-ghost btn-lg" data-open-auth="signin">Sign in</button>
+        <p class="lead">Jobs, internships and attachments for Kenyan students and graduates.</p>
+        <form id="heroSearch" class="hsearch" role="search">
+          <label class="hs-f"><i data-lucide="search" class="icon"></i><input type="search" id="hsQ" placeholder="Role or organisation" aria-label="Role or organisation" autocomplete="off" /></label>
+          <label class="hs-f"><i data-lucide="map-pin" class="icon"></i><input type="search" id="hsL" placeholder="Town or county" aria-label="Town or county" autocomplete="off" /></label>
+          <button type="submit" class="btn btn-green">Search</button>
+        </form>
+        <div class="paths" id="paths" role="group" aria-label="Type of opportunity">
+          <button type="button" class="path" data-type="job" aria-pressed="false"><i data-lucide="briefcase" class="icon"></i> Jobs</button>
+          <button type="button" class="path" data-type="internship" aria-pressed="false"><i data-lucide="graduation-cap" class="icon"></i> Internships</button>
+          <button type="button" class="path" data-type="attachment" aria-pressed="false"><i data-lucide="building-2" class="icon"></i> Attachments</button>
         </div>
         <div class="checks">
           <span><i data-lucide="check" class="icon"></i> Free to join and browse</span>
+          <span><i data-lucide="check" class="icon"></i> Reviewed before going live</span>
           <span><i data-lucide="check" class="icon"></i> Works on any phone</span>
-          <span><i data-lucide="check" class="icon"></i> Track every application</span>
         </div>
       </div>
 
-      <div class="preview" id="latest" aria-live="polite"><div class="pv-card sk"></div><div class="pv-card sk"></div><div class="pv-card sk"></div></div>
+      <div class="preview">
+        <div class="pv-head"><h2 id="latestTitle">Latest opportunities</h2><span id="latestCount"></span></div>
+        <div id="latest" aria-live="polite"><div class="pv-card sk"></div><div class="pv-card sk"></div><div class="pv-card sk"></div></div>
+      </div>
     </div>
 
-    <section id="opportunities" class="alt">
+    <div class="container stats hidden" id="stats"></div>
+    <div class="container logos hidden" id="logos"></div>
+
+    <section id="how" class="alt">
       <div class="container">
-        <div class="sec-head"><span class="eyebrow">Opportunities</span><h2>Three paths, one platform</h2><p>Whether you are finishing a course or already graduated, find the next step that fits.</p></div>
-        <div class="grid3">
-          <div class="card"><div class="ic"><i data-lucide="briefcase" class="icon"></i></div><h3>Entry-level jobs</h3><p>Graduate roles from employers who are ready to hire early-career talent.</p></div>
-          <div class="card"><div class="ic"><i data-lucide="graduation-cap" class="icon"></i></div><h3>Internships</h3><p>Build real experience and a network before you leave campus.</p></div>
-          <div class="card"><div class="ic"><i data-lucide="building-2" class="icon"></i></div><h3>Attachments</h3><p>Industrial attachment placements to complete your course requirements.</p></div>
+        <div class="sec-head"><h2>From sign-up to applied</h2><p>One profile and one CV, used for every application.</p></div>
+        <ol class="steps">
+          <li><span class="step-n">1</span><h3>Create your profile</h3><p>Add your course, institution and CV once. Your details are seen by you, the Nia team and the employers you apply to.</p></li>
+          <li><span class="step-n">2</span><h3>Find what fits</h3><p>Search by role, place, type and work mode. Save listings and switch on alerts.</p></li>
+          <li><span class="step-n">3</span><h3>Apply and follow up</h3><p>Send what the employer asks for, then watch each application move from submitted to a decision.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="app">
+      <div class="container split">
+        <div>
+          <div class="sec-head"><h2>Built for the phone in your pocket</h2><p>Nia runs in your browser and can be added to your home screen.</p></div>
+          <ul class="ticks">
+            <li><i data-lucide="check" class="icon"></i> Pay, duration and work mode shown when the listing states them</li>
+            <li><i data-lucide="check" class="icon"></i> A progress line for every application</li>
+            <li><i data-lucide="check" class="icon"></i> A CV and attachment letter builder</li>
+            <li><i data-lucide="check" class="icon"></i> Messages and notifications in one place</li>
+          </ul>
+          <button class="btn btn-ghost btn-lg hidden" data-install><i data-lucide="download" class="icon"></i> Install the app</button>
+        </div>
+        <figure class="phone"><img src="/assets/images/landing-app-screen.png" alt="The Nia student view on a phone, showing sample listings" width="390" height="780" loading="lazy" /><figcaption>The student view, with sample listings.</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="verify" class="alt">
+      <div class="container">
+        <div class="sec-head"><h2>How we verify listings</h2><p>What happens before and after a listing reaches you.</p></div>
+        <div class="grid4">
+          <div class="card"><i data-lucide="building-2" class="icon"></i><h3>Employers are approved</h3><p>An organisation sends us its details and is reviewed before it can post.</p></div>
+          <div class="card"><i data-lucide="eye" class="icon"></i><h3>Listings are reviewed</h3><p>Listings from employers wait for the Nia team before students see them.</p></div>
+          <div class="card"><i data-lucide="badge-check" class="icon"></i><h3>Verified badge</h3><p>When Nia has checked a listing it shows the date, with the source when there is one. If an employer edits it, the badge comes off.</p></div>
+          <div class="card"><i data-lucide="flag" class="icon"></i><h3>You can report it</h3><p>Every listing has a report button. Never pay anyone to get a job or an attachment.</p></div>
         </div>
       </div>
     </section>
 
-    <section id="how">
+    <section id="quotes" class="hidden"><div class="container"><div class="sec-head"><h2>What people say</h2></div><div class="grid3" id="quoteList"></div></div></section>
+
+    <section id="price">
       <div class="container">
-        <div class="sec-head"><span class="eyebrow">How it works</span><h2>From sign-up to applied in minutes</h2></div>
-        <div class="grid3">
-          <div class="card"><div class="step-n">STEP 1</div><h3>Create your profile</h3><p>Add your course, institution and CV once. Pick a photo or keep your default avatar.</p></div>
-          <div class="card"><div class="step-n">STEP 2</div><h3>Browse and filter</h3><p>Search by role, location and type to find listings that match you.</p></div>
-          <div class="card"><div class="step-n">STEP 3</div><h3>Apply and follow up</h3><p>Share the contact details an employer asks for, then track your applications.</p></div>
+        <div class="sec-head"><h2>What it costs</h2><p>Joining, building your profile and browsing are free. You pay only to apply, by M-Pesa or card through Paystack. We never charge you automatically.</p></div>
+        <div class="prices" id="prices">
+          <div class="price"><h3>10 days</h3><p><b>KES 130</b></p></div>
+          <div class="price"><h3>1 month</h3><p><b>KES 250</b></p></div>
+          <div class="price"><h3>3 months</h3><p><b>KES 390</b></p></div>
         </div>
+        <p class="price-note">Employers post for free. <a href="/employer/employer-landing.html">See how hiring on Nia works</a></p>
       </div>
     </section>
 
-    <section id="why" class="alt">
-      <div class="container">
-        <div class="sec-head"><span class="eyebrow">Why Nia</span><h2>Information you can trust</h2><p>Every employer and listing is reviewed by Nia, so you spend time applying, not second-guessing.</p></div>
-        <div class="grid3">
-          <div class="card"><div class="ic"><i data-lucide="shield-check" class="icon"></i></div><h3>Reviewed listings</h3><p>Posted by Nia or approved employers, and reviewed before going live. Nothing is scraped.</p></div>
-          <div class="card"><div class="ic"><i data-lucide="smartphone" class="icon"></i></div><h3>Built for mobile</h3><p>A fast, clean experience on the phone you already have.</p></div>
-          <div class="card"><div class="ic"><i data-lucide="lock" class="icon"></i></div><h3>Your data, protected</h3><p>Your profile and applications are visible to you, the Nia team and the employers you apply to.</p></div>
-        </div>
+    <section id="about" class="alt">
+      <div class="container about">
+        <div class="sec-head"><h2>About Nia</h2><p>Nia is Swahili for purpose. It gives Kenyan students and graduates one place to find a first opportunity, and gives employers one place to meet them.</p></div>
+        <div class="card"><h3>David Kasimilu Nkepe</h3><p>Founder</p><p class="about-c"><i data-lucide="mail" class="icon"></i> <a href="mailto:nia.platform.ke@gmail.com">nia.platform.ke@gmail.com</a></p><a class="btn btn-ghost" href="/legal/legal-contact.html">Contact us</a></div>
       </div>
     </section>
 
     <section id="faq">
       <div class="container">
-        <div class="sec-head"><span class="eyebrow">FAQ</span><h2>Common questions</h2></div>
+        <div class="sec-head"><h2>Common questions</h2></div>
         <div class="faq">
-          <details><summary>What does Nia cost? <i data-lucide="plus" class="icon"></i></summary><p>Creating an account, building your profile and browsing opportunities are free. Applying to opportunities needs a Nia membership: KES 130 for 10 days, KES 250 for a month or KES 390 for 3 months, paid by M-Pesa or card through Paystack. We never charge you automatically.</p></details>
+          <details><summary>What does Nia cost? <i data-lucide="plus" class="icon"></i></summary><p>Creating an account, building your profile and browsing are free. Applying needs a Nia membership. See <a href="#price">prices</a>.</p></details>
           <details><summary>Who can apply? <i data-lucide="plus" class="icon"></i></summary><p>Kenyan students and graduates looking for jobs, internships or attachments.</p></details>
           <details><summary>What details will employers see? <i data-lucide="plus" class="icon"></i></summary><p>Employers you apply to see your name, email, phone, WhatsApp, county, institution and course from your profile, your CV and your answers to their questions.</p></details>
           <details><summary>I forgot my password. <i data-lucide="plus" class="icon"></i></summary><p>Use the Forgot password link on the sign-in form and we will email you a reset link.</p></details>
@@ -111,7 +154,7 @@
     <div class="container">
       <div class="band">
         <h2>Ready to find your next opportunity?</h2>
-        <p>Join and browse for free. Applying may need a Nia membership, from KES 130.</p>
+        <p>Join and browse for free.</p>
         <button class="btn btn-green btn-lg" data-open-auth="signup">Get started <i data-lucide="arrow-right" class="icon"></i></button>
       </div>
     </div>
@@ -119,15 +162,16 @@
 
   <footer>
     <div class="container foot">
-      <a href="#top" class="brand" aria-label="Nia home"><img src="assets/images/logo1-tight.png" alt="Nia" width="34" height="34" /></a>
-      <span>&copy; <span id="yr">2026</span> Nia Kenya. All rights reserved. &nbsp;&middot;&nbsp; <a href="privacy.html" style="text-decoration:underline">Privacy</a> &nbsp;&middot;&nbsp; <a href="terms.html" style="text-decoration:underline">Terms</a> &nbsp;&middot;&nbsp; <a href="contact.html" style="text-decoration:underline">Contact</a> &nbsp;&middot;&nbsp; <a href="employers.html" style="text-decoration:underline">For employers</a></span>
+      <a href="#top" class="brand" aria-label="Nia home"><img src="/assets/images/logo1-tight.png" alt="Nia" width="34" height="34" /></a>
+      <nav aria-label="Footer"><a href="/legal/legal-privacy.html">Privacy</a><a href="/legal/legal-terms.html">Terms</a><a href="/legal/legal-contact.html">Contact</a><a href="/employer/employer-landing.html">For employers</a></nav>
+      <span>&copy; <span id="yr">2026</span> Nia Kenya. All rights reserved.</span>
     </div>
   </footer>
 
   <div id="authModal" class="modal-overlay hidden" aria-modal="true" role="dialog" aria-label="Sign in or create account">
     <div class="modal">
       <button id="closeModalBtn" class="close-btn" aria-label="Close"><i data-lucide="x" class="icon"></i></button>
-      <div class="modal-logo"><img src="assets/images/logo1-tight.png" alt="Nia" width="44" height="44" /></div>
+      <div class="modal-logo"><img src="/assets/images/logo1-tight.png" alt="Nia" width="44" height="44" /></div>
       <p class="modal-sub">Sign in or create an account to continue.</p>
 
       <div class="tabs" id="modalTabs">
@@ -135,20 +179,20 @@
         <button id="tabSignUp" class="tab-btn">Sign Up</button>
       </div>
 
-      <div id="authMessage" class="message hidden"></div>
+      <div id="authMessage" class="message hidden" role="status"></div>
       <div id="cfTurnstile" class="cf-ts"></div>
 
       <form id="signInForm" class="auth-form">
         <div class="form-group"><label for="signinEmail">Email</label><input type="email" id="signinEmail" required placeholder="you@example.com" autocomplete="email" /></div>
         <div class="form-group"><label for="signinPassword">Password</label><input type="password" id="signinPassword" required placeholder="••••••••" autocomplete="current-password" /></div>
-        <a href="reset-password.html" class="forgot">Forgot password?</a>
+        <a href="/auth/auth-reset-password.html" class="forgot">Forgot password?</a>
         <button type="submit" id="signInSubmitBtn" class="btn btn-submit">Sign In</button>
       </form>
 
       <form id="signUpForm" class="auth-form hidden">
         <div class="form-group"><label for="signupEmail">Email</label><input type="email" id="signupEmail" required placeholder="you@example.com" autocomplete="email" /></div>
         <div class="form-group"><label for="signupPassword">Password</label><input type="password" id="signupPassword" minlength="6" required placeholder="At least 6 characters" autocomplete="new-password" /></div>
-        <label class="consent"><input type="checkbox" id="agreeTerms" required> <span>I am 18 or older and agree to the <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
+        <label class="consent"><input type="checkbox" id="agreeTerms" required> <span>I am 18 or older and agree to the <a href="/legal/legal-terms.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="/legal/legal-privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
         <button type="submit" id="signUpSubmitBtn" class="btn btn-submit">Create Account</button>
       </form>
 
@@ -166,46 +210,13 @@
     </div>
   </div>
 
-  <script src="captcha-config.js"></script>
-  <script src="captcha.js"></script>
-  <script src="app.js"></script>
-  <!-- Lucide icons. For SRI, run: curl -s <this URL> | openssl dgst -sha384 -binary | openssl base64 -A
-       then add integrity="sha384-<result>" crossorigin="anonymous" to the tag. -->
+  <script src="/auth/auth-captcha-config.js"></script>
+  <script src="/auth/auth-captcha.js"></script>
+  <script src="/auth/auth.js"></script>
+  <!-- Lucide icons. For SRI, run tools/tools-add-sri.mjs -->
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
-  <script>
-    if (window.lucide) lucide.createIcons();
-    document.getElementById("yr").textContent = new Date().getFullYear();
-    const $ = (id) => document.getElementById(id);
-    document.querySelectorAll("[data-open-auth]").forEach((b) =>
-      b.addEventListener("click", () => {
-        $("openModalBtn").click();
-        if (b.dataset.openAuth === "signup") $("tabSignUp").click();
-      })
-    );
-    if (window.NiaCaptcha) NiaCaptcha.watch(["signInSubmitBtn", "signUpSubmitBtn", "resendOtpBtn"]);
-    $("openModalBtn").addEventListener("click", () => setTimeout(() => window.NiaCaptcha && NiaCaptcha.ensure(), 0));
-    // Latest real listings (teaser only: title, company, location, type)
-    (async () => {
-      const box = $("latest"), ICON = { job: "briefcase", internship: "graduation-cap", attachment: "building-2" };
-      const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-      const ago = (iso) => { const d = Math.floor((Date.now() - new Date(iso)) / 864e5); return d <= 0 ? "Today" : d === 1 ? "1 day ago" : d < 30 ? d + " days ago" : new Date(iso).toLocaleDateString("en-KE", { day: "numeric", month: "short" }); };
-      let rows = [];
-      try {
-        const pub = window.supabase.createClient("https://nia-gateway.davidkasimilu71.workers.dev", "cf-worker-edge-managed", { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
-        const r = await pub.rpc("public_latest_listings", { p_limit: 3 });
-        if (r.error) console.warn("Latest listings:", r.error.message); else rows = r.data || [];
-      } catch (e) { console.warn("Latest listings:", e); }
-      box.innerHTML = rows.length ? rows.map((o) => `<button type="button" class="pv-card"><div class="pv-av">${o.logo_url ? `<img src="${esc(o.logo_url)}" alt="" onerror="this.remove()">` : `<i data-lucide="${ICON[String(o.type).toLowerCase()] || "briefcase"}" class="icon"></i>`}</div><div class="pv-t"><h4>${esc(o.title)}</h4><p>${esc(o.company)}</p><p><i data-lucide="map-pin" class="icon"></i> ${esc(o.location)} <i data-lucide="clock" class="icon"></i> ${ago(o.created_at)}</p></div><span class="badge">${esc(o.type)}</span></button>`).join("") : `<div class="pv-empty">New opportunities are added regularly. Create a free account to see them as they appear.</div>`;
-      if (window.lucide) lucide.createIcons();
-      box.addEventListener("click", (e) => { if (e.target.closest(".pv-card")) { $("openModalBtn").click(); $("tabSignUp").click(); } });
-    })();
-    $("menuBtn").addEventListener("click", () => {
-      const open = $("navLinks").classList.toggle("open");
-      $("menuBtn").setAttribute("aria-expanded", open);
-    });
-    $("navLinks").addEventListener("click", () => $("navLinks").classList.remove("open"));
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("closeModalBtn").click(); });
-  </script>
-  <script src="pwa.js"></script>
+  <script src="/landing/landing-proof.js"></script>
+  <script src="/landing/landing.js"></script>
+  <script src="/shared/shared-pwa.js"></script>
 </body>
 </html>

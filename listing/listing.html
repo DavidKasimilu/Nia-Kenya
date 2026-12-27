@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/shared/shared-config.js"></script>
+<title>Opportunity | Nia</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon/favicon-32x32.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/shared/shared-base.css">
+<link rel="stylesheet" href="/listing/listing.css">
+</head>
+<body>
+<header class="nav"><div class="container nav-in">
+  <a href="/index.html" class="brand" aria-label="Nia home"><img src="/assets/images/logo1-tight.png" alt="Nia" width="40" height="40"></a>
+  <div class="nav-cta"><a class="btn btn-ghost" id="signin" href="/index.html?auth=signin">Sign in</a><a class="btn btn-primary" id="join" href="/index.html?auth=signup">Get started</a></div>
+</div></header>
+<main class="lst">
+  <div class="lst-top"><img id="logo" class="lst-logo hidden" alt=""><div><h1 id="t">Loading…</h1><p id="co"></p></div></div>
+  <div id="skel" class="sk-list" role="status" aria-label="Loading"><i></i><i></i><i></i></div>
+  <div id="body" class="hidden">
+    <p class="lst-ver" id="v"></p>
+    <dl class="lst-facts" id="facts"></dl>
+    <h2>About the role</h2>
+    <div id="d"></div>
+    <div class="lst-actions">
+      <a class="btn btn-green btn-lg" id="apply" href="/index.html?auth=signup">Apply on Nia</a>
+      <a class="btn btn-ghost btn-lg" id="w" target="_blank" rel="noopener">Share on WhatsApp</a>
+    </div>
+    <p class="lst-note" id="note">Creating an account is free. Applying may need a Nia membership. <a href="/index.html#price">See prices</a></p>
+  </div>
+  <p id="gone" class="hidden"><a class="btn btn-ghost" href="/index.html#opportunities">See other opportunities</a></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(async () => {
+  const $ = (id) => document.getElementById(id), day = (x) => new Date(x).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" });
+  const id = new URLSearchParams(location.search).get("id") || "", q = "&job=" + encodeURIComponent(id);
+  $("apply").href += q; $("join").href += q; $("signin").href += q;
+  const stop = (msg) => { $("skel").remove(); $("t").textContent = msg; $("gone").classList.remove("hidden"); };
+  const sb = window.supabase?.createClient(GATEWAY_URL, EDGE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  if (!sb) return stop("Could not load this listing. Please refresh.");
+  // Someone already signed in goes straight to the job in their dashboard.
+  sb.auth.getSession().then(({ data }) => {
+    if (!data?.session) return;
+    $("apply").href = "/student/student-dashboard.html?job=" + encodeURIComponent(id);
+    $("signin").remove(); $("join").href = "/student/student-dashboard.html"; $("join").textContent = "My dashboard"; $("note").classList.add("hidden");
+  }, () => {});
+  const { data: o, error } = await sb.rpc("public_listing", { p_id: id });
+  if (error || !o) return stop(error ? "Could not load this listing. Please refresh." : "This listing is closed or unavailable.");
+  document.title = o.title + " | Nia";
+  $("skel").remove(); $("body").classList.remove("hidden");
+  $("t").textContent = o.title; $("co").textContent = o.company; $("d").textContent = o.description;
+  if (/^https?:\/\//i.test(o.logo_url || "")) { $("logo").src = o.logo_url; $("logo").classList.remove("hidden"); }
+  [["Location", o.location], ["Type", o.type], ["Work mode", o.work_mode], ["Pay or stipend", o.pay], ["Duration", o.duration], ["Closes", o.deadline && day(o.deadline)]].forEach(([k, v]) => {
+    if (!v) return; const box = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = k; dd.textContent = v; box.append(dt, dd); $("facts").append(box);
+  });
+  if (o.verified_at) {
+    const b = document.createElement("span"); b.className = "badge"; b.textContent = "✓ Verified by Nia on " + day(o.verified_at); $("v").append(b);
+    if (/^https?:\/\//i.test(o.source_url || "")) { const a = document.createElement("a"); a.href = o.source_url; a.textContent = "View source"; a.rel = "noopener noreferrer"; a.target = "_blank"; $("v").append(a); }
+  }
+  $("w").href = "https://wa.me/?text=" + encodeURIComponent(o.title + " at " + o.company + "\n" + location.href);
+})();
+</script>
+</body>
+</html>
