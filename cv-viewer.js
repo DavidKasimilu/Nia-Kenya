@@ -3,6 +3,7 @@
   const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/legacy/build/";
   const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON_DL = svg('<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>'), ICON_X = svg('<path d="M6 6l12 12M18 6L6 18"/>');
+  const ICON_PREV = svg('<path d="M15 5l-7 7 7 7"/>'), ICON_NEXT = svg('<path d="M9 5l7 7-7 7"/>');
   const css = document.createElement("style");
   css.textContent = `.cvv{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:1.5rem}
 .cvv-box{background:#fff;width:min(880px,100%);height:100%;border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)}
@@ -80,18 +81,23 @@
 
   let closeCurrent = null;
   window.NiaCV = {
-    open({ sb, path, name }) {
+    // onPrev, onNext and position are optional: they let a reviewer move between applicants.
+    open({ sb, path, name, onPrev, onNext, position }) {
       closeCurrent?.();
       const opener = document.activeElement, el = document.createElement("div"); el.className = "cvv";
-      el.innerHTML = `<div class="cvv-box" role="dialog" aria-modal="true" aria-labelledby="cvvName"><div class="cvv-head"><h2 id="cvvName"><span></span><small>Curriculum vitae</small></h2><button type="button" class="cvv-btn" data-dl aria-label="Download CV" title="Download CV" disabled>${ICON_DL}</button><button type="button" class="cvv-btn" data-x aria-label="Close" title="Close">${ICON_X}</button></div><div class="cvv-body" tabindex="0"><p class="cvv-note">Loading CV…</p></div></div>`;
+      el.innerHTML = `<div class="cvv-box" role="dialog" aria-modal="true" aria-labelledby="cvvName"><div class="cvv-head"><h2 id="cvvName"><span></span><small>Curriculum vitae${position ? " · " + position : ""}</small></h2>${onPrev || onNext ? `<button type="button" class="cvv-btn" data-prev aria-label="Previous applicant" title="Previous applicant">${ICON_PREV}</button><button type="button" class="cvv-btn" data-next aria-label="Next applicant" title="Next applicant">${ICON_NEXT}</button>` : ""}<button type="button" class="cvv-btn" data-dl aria-label="Download CV" title="Download CV" disabled>${ICON_DL}</button><button type="button" class="cvv-btn" data-x aria-label="Close" title="Close">${ICON_X}</button></div><div class="cvv-body" tabindex="0"><p class="cvv-note">Loading CV…</p></div></div>`;
       el.querySelector("h2 span").textContent = name;
       document.body.appendChild(el);
       const body = el.querySelector(".cvv-body"), dl = el.querySelector("[data-dl]"), x = el.querySelector("[data-x]");
       let open = true;
+      const prev = el.querySelector("[data-prev]"), next = el.querySelector("[data-next]");
+      if (prev) { prev.disabled = !onPrev; next.disabled = !onNext; prev.onclick = () => onPrev?.(); next.onclick = () => onNext?.(); }
       // Capture phase, so Escape closes the viewer and leaves the applicant window behind it open.
       const keys = (e) => {
         if (e.key === "Escape") { e.stopPropagation(); close(); }
-        if (e.key === "Tab") { const f = [dl, x, body].filter((n) => !n.disabled), i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        if (e.key === "ArrowLeft" && onPrev) { e.preventDefault(); onPrev(); }
+        if (e.key === "ArrowRight" && onNext) { e.preventDefault(); onNext(); }
+        if (e.key === "Tab") { const f = [dl, prev, next, x, body].filter(Boolean).filter((n) => !n.disabled), i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
       };
       function close() { open = false; el.remove(); document.removeEventListener("keydown", keys, true); closeCurrent = null; opener?.focus?.(); }
       closeCurrent = close;

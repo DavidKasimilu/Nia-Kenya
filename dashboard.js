@@ -116,6 +116,8 @@ function openJob(id) {
   $("jobBar").innerHTML = done ? `<span class="badge"><i data-lucide="check" class="icon"></i> Applied</span>` : open ? `<button class="btn btn-primary btn-lg" id="jobApply">Apply <i data-lucide="arrow-right" class="icon"></i></button>` : `<span class="badge gray">Closed</span>`;
   if ($("jobApply")) $("jobApply").onclick = () => { closeAll(); openApply(o.id); };
   $("jobModal").classList.remove("hidden"); $("jobBody").scrollTop = 0; $("jobClose").focus(); icons();
+  // Counts one view per student per day for the employer's figures (needs phase3-employer.sql; otherwise does nothing).
+  if (!state.staff) sb.rpc("log_listing_view", { p_id: String(o.id) }).then(() => {}, () => {});
 }
 
 async function toggleSave(id) {
