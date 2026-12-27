@@ -45,7 +45,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("searchClear").onclick = () => { $("searchInput").value = ""; $("locationFilterInput").value = ""; dot(); loadFeed(true); $("searchInput").focus(); };
   $("sortSel").onchange = () => { state.sort = $("sortSel").value; loadFeed(true); };
   $("workSel").onchange = () => { state.mode = $("workSel").value; loadFeed(true); };
-  const toSearch = () => { if (location.hash === "#search") { $("searchInput").focus(); history.replaceState(null, "", location.pathname); } };
+  // Search is tucked away until the search icon is used (bottom bar on phones, top bar on computers).
+  const searching = () => !$("searchBar").classList.contains("hidden");
+  $("searchToggle").onclick = () => toggleSearch(!searching());
+  if ($("searchInput").value || $("locationFilterInput").value) toggleSearch(true, false);
+  window.NiaSearch = { toggle: () => { const on = !searching(); if (on) window.scrollTo({ top: 0 }); toggleSearch(on); } };
+  $("searchBar").addEventListener("keydown", (e) => { if (e.key === "Escape") toggleSearch(false); });
+  const toSearch = () => { if (location.hash === "#search") { toggleSearch(true); history.replaceState(null, "", location.pathname); } };
   window.addEventListener("hashchange", toSearch); toSearch();
   $("moreBtn").onclick = () => loadFeed(false); $("alertOpen").onclick = () => openAlert(false);
   $("feed").onclick = (e) => {
@@ -172,6 +178,14 @@ function openJob(id) {
   // Counts one view per student per day for the employer's figures (needs database/database-06-employer-workspace.sql; otherwise does nothing).
   if (!state.staff) sb.rpc("log_listing_view", { p_id: String(o.id) }).then(() => {}, () => {});
 }
+// Shows or hides the role and location fields. Hiding them also clears them, so nothing filters unseen.
+function toggleSearch(on, focus = true) {
+  const had = $("searchInput").value || $("locationFilterInput").value;
+  $("searchBar").classList.toggle("hidden", !on);
+  document.querySelectorAll('#searchToggle, .bn [data-k="search"]').forEach((b) => { b.setAttribute("aria-expanded", on); b.classList.toggle("active", on); });
+  if (on) { if (focus) $("searchInput").focus(); return; }
+  if (had) { $("searchInput").value = ""; $("locationFilterInput").value = ""; $("searchClear").classList.add("hidden"); loadFeed(true); }
+}
 // Opens the job picked on the public listing page, once.
 async function openChosenJob() {
   let id = new URLSearchParams(location.search).get("job");
@@ -190,7 +204,7 @@ function applyPreferences(p) {
   state.type = p.types?.length === 1 ? p.types[0] : "All";
   document.querySelectorAll("#chips .chip").forEach((c) => c.classList.toggle("on", c.dataset.t === state.type));
   $("searchInput").value = p.keyword || ""; $("locationFilterInput").value = p.location || "";
-  $("searchClear").classList.toggle("hidden", !(p.keyword || p.location)); loadFeed(true);
+  $("searchClear").classList.toggle("hidden", !(p.keyword || p.location)); if (p.keyword || p.location) toggleSearch(true, false); loadFeed(true);
 }
 
 async function toggleSave(id) {

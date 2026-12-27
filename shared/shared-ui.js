@@ -78,8 +78,91 @@
       if (name) f.setAttribute("aria-label", name);
     });
   }
+  // Nia dropdowns. Each <select> stays in the page (values, forms and events work as before) and is shown
+  // as a button with our own list: a menu under it on a computer, a sheet from the bottom on a phone.
+  let openList = null;
+  const nameOfSelect = (s) => s.getAttribute("aria-label") || s.labels?.[0]?.firstChild?.textContent.trim() || s.title || "Choose";
+  function closeList(refocus) {
+    if (!openList) return;
+    const { pop, btn } = openList; openList = null;
+    pop.remove(); btn.setAttribute("aria-expanded", "false");
+    if (refocus && btn.isConnected) btn.focus({ preventScroll: true });
+  }
+  function showList(sel, btn) {
+    closeList();
+    const pop = document.createElement("div"); pop.className = "ns-pop";
+    const box = document.createElement("div"); box.className = "ns-box";
+    const head = document.createElement("div"); head.className = "ns-head"; head.textContent = nameOfSelect(sel);
+    const list = document.createElement("div"); list.className = "ns-list"; list.setAttribute("role", "listbox"); list.setAttribute("aria-label", head.textContent);
+    [...sel.options].forEach((o, i) => {
+      if (o.hidden) return;
+      const it = document.createElement("button"); it.type = "button"; it.className = "ns-opt"; it.setAttribute("role", "option");
+      it.setAttribute("aria-selected", i === sel.selectedIndex); it.tabIndex = -1; it.disabled = o.disabled; it.textContent = o.text;
+      it.onclick = () => {
+        const changed = sel.selectedIndex !== i; sel.selectedIndex = i; closeList(true);
+        if (changed) { sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true })); }
+      };
+      list.appendChild(it);
+    });
+    box.append(head, list); pop.appendChild(box); document.body.appendChild(pop);
+    openList = { pop, btn }; btn.setAttribute("aria-expanded", "true");
+    if (!matchMedia("(max-width:600px)").matches) {
+      const r = btn.getBoundingClientRect(), below = innerHeight - r.bottom - 12, above = r.top - 12, up = below < Math.min(box.scrollHeight, 260) && above > below;
+      box.style.minWidth = r.width + "px";
+      box.style.maxHeight = Math.min(360, up ? above : below) + "px";
+      box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + "px";
+      box.style.top = (up ? r.top - box.offsetHeight - 4 : r.bottom + 4) + "px";
+    }
+    const items = [...list.children].filter((x) => !x.disabled);
+    (items.find((x) => x.getAttribute("aria-selected") === "true") || items[0])?.focus({ preventScroll: true });
+    list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    let typed = "", timer;
+    pop.addEventListener("keydown", (e) => {
+      const at = items.indexOf(document.activeElement), go = (n) => { e.preventDefault(); items[Math.max(0, Math.min(items.length - 1, n))]?.focus(); };
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeList(true); }
+      else if (e.key === "Tab") closeList(true);
+      else if (e.key === "ArrowDown") go(at + 1); else if (e.key === "ArrowUp") go(at - 1);
+      else if (e.key === "Home") go(0); else if (e.key === "End") go(items.length - 1);
+      else if (e.key.length === 1 && e.key !== " ") {
+        clearTimeout(timer); typed += e.key.toLowerCase(); timer = setTimeout(() => (typed = ""), 600);
+        items.find((x) => x.textContent.toLowerCase().startsWith(typed))?.focus();
+      }
+    });
+    pop.addEventListener("click", (e) => { e.stopPropagation(); if (e.target === pop) closeList(true); });
+  }
+  function enhance(sel) {
+    if (sel.multiple || sel.size > 1 || sel.classList.contains("ns-native")) return;
+    const btn = document.createElement("button"); btn.type = "button";
+    btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-expanded", "false");
+    const text = document.createElement("span"); btn.appendChild(text);
+    const sync = () => {
+      const o = sel.options[sel.selectedIndex]; text.textContent = o ? o.text : "";
+      btn.className = [...sel.classList].filter((c) => c !== "ns-native").concat("ns-btn").join(" ");
+      btn.disabled = sel.disabled; btn.title = sel.title; btn.style.cssText = sel.style.cssText;
+      btn.setAttribute("aria-label", nameOfSelect(sel) + ": " + text.textContent);
+    };
+    sel.classList.add("ns-native"); sel.tabIndex = -1; sel.after(btn);
+    ["value", "selectedIndex"].forEach((k) => {
+      const d = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, k);
+      Object.defineProperty(sel, k, { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, v); sync(); } });
+    });
+    new MutationObserver(sync).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "disabled", "style", "selected", "label", "title", "aria-label"] });
+    sel.addEventListener("change", sync);
+    sel.addEventListener("focus", () => btn.focus());
+    sel.addEventListener("invalid", () => { btn.classList.add("ns-bad"); btn.focus(); });
+    sel.form?.addEventListener("reset", () => setTimeout(sync));
+    btn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); btn.classList.remove("ns-bad"); openList?.btn === btn ? closeList() : showList(sel, btn); });
+    btn.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); showList(sel, btn); } });
+    sync();
+  }
+  const enhanceAll = () => document.querySelectorAll("select:not(.ns-native)").forEach(enhance);
+  addEventListener("pointerdown", (e) => { if (openList && !openList.pop.contains(e.target) && !openList.btn.contains(e.target)) closeList(); }, true);
+  addEventListener("scroll", (e) => { if (openList && !openList.pop.contains(e.target) && !matchMedia("(max-width:600px)").matches) closeList(); }, true);
+  addEventListener("resize", () => closeList()); addEventListener("hashchange", () => closeList());
+  document.addEventListener("DOMContentLoaded", enhanceAll);
+
   let queued = false;
-  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; linkLabels(); }); } }).observe(document.documentElement, { childList: true, subtree: true });
+  new MutationObserver(() => { enhanceAll(); if (openList && !openList.btn.isConnected) closeList(); if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; linkLabels(); }); } }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener("DOMContentLoaded", linkLabels);
 
   window.NiaUI = {

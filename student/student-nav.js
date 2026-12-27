@@ -15,15 +15,30 @@
   document.body.appendChild(nav); document.body.classList.add("has-bn");
   const mark = () => { nav.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.k === page)); };
   mark(); window.addEventListener("hashchange", mark);
-  nav.querySelector('[data-k="search"]').addEventListener("click", (e) => { const b = document.getElementById("searchInput"); if (page === "home" && b) { e.preventDefault(); window.scrollTo({ top: 0 }); b.focus(); } });
+  nav.querySelector('[data-k="search"]').addEventListener("click", (e) => { if (page === "home" && window.NiaSearch) { e.preventDefault(); NiaSearch.toggle(); } });
   // Unread messages badge (bottom bar + desktop link)
   const targets = () => [nav.querySelector('[data-k="messages"]'), document.querySelector('.top-links a[href="/student/student-messages.html"]')].filter(Boolean);
   function setMsgBadge(c) {
     targets().forEach((t) => { let b = t.querySelector(".nbadge"); if (!b) { b = document.createElement("span"); b.className = "nbadge"; t.appendChild(b); } b.textContent = c > 99 ? "99+" : c; b.classList.toggle("hidden", !(c > 0)); });
   }
   async function refreshMessages() { try { if (typeof sb === "undefined" || !sb) return; const { data: { session } } = await sb.auth.getSession(); if (!session) return; const { data } = await sb.rpc("my_unread_messages"); if (typeof data === "number") setMsgBadge(data); } catch (e) {} }
+  // Number of open opportunities, shown on the Opportunities icon (bottom bar and desktop link).
+  async function refreshJobs() {
+    try {
+      if (typeof sb === "undefined" || !sb) return;
+      const { data: { session } } = await sb.auth.getSession(); if (!session) return;
+      const { count } = await sb.from("opportunities").select("id", { count: "exact", head: true }).eq("status", "published").or(`deadline.is.null,deadline.gt.${new Date().toISOString()}`);
+      if (typeof count !== "number") return;
+      [nav.querySelector('[data-k="home"]'), document.querySelector('.top-links a[href="/student/student-dashboard.html"]')].filter(Boolean).forEach((t) => {
+        let b = t.querySelector(".jbadge"); if (!b) { b = document.createElement("span"); b.className = "nbadge jbadge"; t.appendChild(b); }
+        b.textContent = count > 99 ? "99+" : count; b.classList.toggle("hidden", !(count > 0));
+        t.setAttribute("aria-label", `Opportunities, ${count} open`);
+      });
+    } catch (e) {}
+  }
+  const refresh = () => { refreshMessages(); refreshJobs(); };
   window.NiaNav = { setAvatar(html) { const el = document.getElementById("bnAv"); if (el) el.innerHTML = html; }, refreshMessages };
-  document.addEventListener("DOMContentLoaded", () => { refreshMessages(); setInterval(refreshMessages, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshMessages(); }); });
-  if (document.readyState !== "loading") refreshMessages();
+  document.addEventListener("DOMContentLoaded", () => { refresh(); setInterval(refresh, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); }); });
+  if (document.readyState !== "loading") refresh();
   if (window.lucide) window.lucide.createIcons();
 })();

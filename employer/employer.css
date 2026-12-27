@@ -21,7 +21,7 @@ a.stat{color:inherit}a.stat:hover{border-color:#000}
 .why{color:var(--red)!important}
 .count-link{font-size:.82rem;color:var(--mute);text-align:right;min-width:90px}.count-link b{font-size:1.15rem;color:var(--ink);margin-right:.15rem}.count-link i{display:block;font-style:normal;color:var(--green-ink);font-weight:700}.count-link:hover{text-decoration:underline}
 .sh{font-size:1rem;margin-bottom:.6rem}
-.ap-top select{max-width:100%}
+.ap-top select,.ap-top .ns-btn{max-width:100%}
 .seg2{display:flex;background:#fff;border:1px solid var(--line);border-radius:10px;padding:2px}.seg2 button{border:0;background:none;padding:.45rem .9rem;border-radius:8px;font:inherit;font-weight:600;font-size:.88rem;color:var(--mute);cursor:pointer}.seg2 button.on{background:#000;color:#fff}
 .m-filter{display:none}
 .filters-row{align-items:center}
@@ -32,7 +32,7 @@ a.stat{color:inherit}a.stat:hover{border-color:#000}
 .board{display:grid;grid-template-columns:repeat(5,minmax(180px,1fr));gap:.7rem;overflow-x:auto;padding-bottom:.6rem;align-items:start}
 .col{background:#f4f4f5;border-radius:14px;padding:.6rem;min-height:140px;display:grid;gap:.5rem;align-content:start}
 .col h3{font-size:.82rem;display:flex;justify-content:space-between}.col h3 span{color:var(--mute)}
-.kc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:.65rem;cursor:pointer;min-width:0}.kc:hover{border-color:#000}.kc b{display:block;font-size:.88rem}.kc p{font-size:.76rem;color:var(--mute)}.kc select{width:100%;margin-top:.45rem;padding:.35rem;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:.8rem}
+.kc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:.65rem;cursor:pointer;min-width:0}.kc:hover{border-color:#000}.kc b{display:block;font-size:.88rem}.kc p{font-size:.76rem;color:var(--mute)}.kc select,.kc .ns-btn{width:100%;margin-top:.45rem;padding:.35rem;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:.8rem}
 .col .none{font-size:.8rem;text-align:center;margin:0}
 .pager{display:flex;align-items:center;gap:.6rem;margin:-.6rem 0 .8rem;font-size:.82rem;color:var(--mute)}.pager .ib{padding:0}.ib:disabled{opacity:.35;cursor:default}
 .rating{border:0;margin-bottom:1rem}.rating legend{font-size:.85rem;font-weight:600;margin-bottom:.2rem}.rating button{border:0;background:none;font-size:1.7rem;line-height:1;color:#d4d4d8;cursor:pointer;padding:.2rem .15rem}.rating button.on{color:#d97706}

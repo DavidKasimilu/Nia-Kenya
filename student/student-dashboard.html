@@ -23,7 +23,7 @@
     <div class="container topbar-in">
       <a href="/student/student-dashboard.html" class="brand" aria-label="Nia"><img src="/assets/images/logo1-tight.png" alt="Nia" width="40" height="40" /></a>
       <nav class="top-links"><a href="/student/student-dashboard.html" class="active">Opportunities</a><a href="/student/student-programs.html">Programs</a><a href="/student/student-messages.html">Messages</a><a href="/student/student-profile.html">My profile</a></nav>
-      <div class="tb-right"></div>
+      <div class="tb-right"><button type="button" class="tb-btn desk-only" id="searchToggle" aria-label="Search" title="Search" aria-expanded="false" aria-controls="searchBar"><i data-lucide="search" class="icon"></i></button></div>
       <div class="me">
         <button class="avatar" id="avatarBtn" aria-label="Account menu" aria-expanded="false"></button>
         <div class="menu hidden" id="menu">
@@ -40,8 +40,8 @@
 
 
   <main class="container page">
-    <div class="feed-head"><h1>Opportunities</h1><p id="count" role="status"></p></div>
-    <div class="searchbar">
+    <h1 class="sr-only">Opportunities</h1><p id="count" class="sr-only" role="status"></p>
+    <div class="searchbar hidden" id="searchBar">
       <div class="field"><i data-lucide="search" class="icon"></i><input id="searchInput" type="search" placeholder="Search roles or companies" aria-label="Search roles or companies" /></div>
       <div class="field"><i data-lucide="map-pin" class="icon"></i><input id="locationFilterInput" type="search" placeholder="Location" aria-label="Location" /></div>
       <button class="btn btn-ghost hidden" id="searchClear" type="button">Clear</button>

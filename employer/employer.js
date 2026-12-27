@@ -332,7 +332,7 @@ function applicantsView(listingId) {
   $("bs").onchange = async () => { const s = $("bs").value; $("bs").value = ""; if (s && (await moveApps(base.filter((a) => picked.has(String(a.id))), s))) { picked.clear(); repaint(); } };
   $("view").onclick = (e) => {
     const m = e.target.closest("[data-mode]"); if (m) { mode = m.dataset.mode; return draw(); }
-    if (e.target.closest("input,select,label")) return;
+    if (e.target.closest("input,select,label,.ns-btn")) return;
     const r = e.target.closest("[data-a]"); if (r) detail(shown, r.dataset.a);
   };
   $("view").onchange = async (e) => {
