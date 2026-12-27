@@ -1,4 +1,4 @@
-// Home page: sign-in buttons, menu, search, latest listings, prices and numbers.
+// Home page: sign-in buttons, menu, search results, scroll effects, support chat, prices and numbers.
 (() => {
   if (window.lucide) lucide.createIcons();
   const $ = (id) => document.getElementById(id);
@@ -28,27 +28,73 @@
     const my = ++seq, q = $("hsQ").value.trim(), l = $("hsL").value.trim(), filtered = !!(q || l || type);
     let rows = [], total = 0, failed = false;
     try {
-      let r = await sb.rpc("public_search_listings", { p_q: q, p_location: l, p_type: type, p_limit: 5 });
+      let r = await sb.rpc("public_search_listings", { p_q: q, p_location: l, p_type: type, p_limit: 6 });
       if (r.error) { canSearch = false; r = await sb.rpc("public_latest_listings", { p_limit: 3 }); }
       if (r.error) failed = true; else { rows = r.data || []; total = Number(rows[0]?.total || 0); }
     } catch (e) { failed = true; }
     if (my !== seq) return;
     $("latestTitle").textContent = filtered && canSearch ? "Matching opportunities" : "Latest opportunities";
-    $("latestCount").textContent = canSearch && total ? `${total} open` : "";
+    $("latestCount").textContent = canSearch && total ? (total > rows.length ? `Showing ${rows.length} of ${total}` : `${total} open`) : "";
     $("latest").innerHTML = rows.length ? rows.map(card).join("")
       : `<div class="pv-empty">${failed ? "Listings could not load. Check your connection and refresh." : filtered ? "Nothing matches yet. Try a different word or place, or create a free account and set an alert." : "New opportunities are added regularly. Create a free account to see them as they appear."}</div>`;
     if (window.lucide) lucide.createIcons();
   }
   $("latest").addEventListener("click", (e) => { if (e.target.closest("button.pv-card")) openAuth("signup"); });
-  const search = async () => { await load(); if (!canSearch && ($("hsQ").value || $("hsL").value || type)) openAuth("signup"); };
-  $("heroSearch").addEventListener("submit", (e) => { e.preventDefault(); search().then(() => { if (matchMedia("(max-width:860px)").matches) $("latestTitle").scrollIntoView({ block: "start" }); }); });
+  // Listings stay out of sight until the visitor searches or picks a type.
+  const showResults = () => { $("results").classList.remove("hidden"); $("latest").innerHTML = '<div class="pv-card sk"></div><div class="pv-card sk"></div><div class="pv-card sk"></div>'; };
+  const hideResults = () => { seq++; $("results").classList.add("hidden"); };
+  const search = async () => {
+    showResults();
+    $("results").scrollIntoView({ block: "start" });
+    $("latestTitle").focus({ preventScroll: true });
+    if (!sb) { $("latest").innerHTML = `<div class="pv-empty">Listings could not load. Please refresh.</div>`; return; }
+    await load();
+    if (!canSearch && ($("hsQ").value || $("hsL").value || type)) openAuth("signup");
+  };
+  const setType = (t) => { type = t; document.querySelectorAll(".path").forEach((x) => x.setAttribute("aria-pressed", x.dataset.type === type)); };
+  $("heroSearch").addEventListener("submit", (e) => { e.preventDefault(); search(); });
   $("paths").addEventListener("click", (e) => {
     const b = e.target.closest(".path"); if (!b) return;
-    type = type === b.dataset.type ? "" : b.dataset.type;
-    document.querySelectorAll(".path").forEach((x) => x.setAttribute("aria-pressed", x.dataset.type === type));
-    search();
+    const off = type === b.dataset.type;
+    setType(off ? "" : b.dataset.type);
+    if (off && !$("hsQ").value.trim() && !$("hsL").value.trim()) hideResults(); else search();
   });
-  if (sb) load(); else $("latest").innerHTML = `<div class="pv-empty">Listings could not load. Please refresh.</div>`;
+  $("clearSearch").addEventListener("click", () => {
+    $("hsQ").value = $("hsL").value = ""; setType(""); hideResults();
+    window.scrollTo({ top: 0 }); $("hsQ").focus({ preventScroll: true });
+  });
+
+  // Scrolling: the hero pulls in from the edges, the header becomes a floating bar and the step cards stack.
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const nav = document.querySelector(".nav"), panel = $("heroPanel"), cards = [...document.querySelectorAll(".sc")];
+  let queued = false;
+  const onScroll = () => {
+    queued = false;
+    nav.classList.toggle("solid", scrollY > 24);
+    panel.style.setProperty("--p", calm.matches ? 0 : Math.min(1, scrollY / 220).toFixed(3));
+    const tops = cards.map((c) => c.getBoundingClientRect().top);
+    cards.forEach((c, i) => {
+      // how far the later cards have slid over this one
+      let over = 0;
+      for (let j = i + 1; j < cards.length; j++) over += Math.max(0, Math.min(1, 1 - (tops[j] - tops[i]) / c.offsetHeight));
+      c.style.transform = calm.matches || !over ? "" : `scale(${(1 - over * 0.045).toFixed(4)})`;
+    });
+  };
+  addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  addEventListener("resize", onScroll);
+  onScroll();
+
+  // Support chat: messages arrive one at a time once the section is on screen.
+  const chat = $("chat");
+  if (!calm.matches && "IntersectionObserver" in window) {
+    chat.classList.add("wait");
+    const io = new IntersectionObserver(([en]) => {
+      if (!en.isIntersecting) return;
+      io.disconnect();
+      chat.querySelectorAll("li").forEach((li, i) => setTimeout(() => li.classList.add("in"), 200 + i * 1100));
+    }, { threshold: 0.35 });
+    io.observe(chat);
+  }
 
   // Real numbers only, and only once they are worth showing (the database decides).
   if (sb) (async () => {
@@ -59,6 +105,7 @@
     } catch (e) {}
     try {
       const { data } = await sb.rpc("public_plans");
+      if (data?.length) document.querySelectorAll(".from-price").forEach((x) => x.textContent = Math.min(...data.map((p) => Number(p.amount_kes))).toLocaleString("en-KE"));
       if (data?.length) $("prices").innerHTML = data.map((p) => `<div class="price"><h3>${esc(p.name)}</h3><p><b>KES ${Number(p.amount_kes).toLocaleString("en-KE")}</b></p></div>`).join("");
     } catch (e) {}
   })();

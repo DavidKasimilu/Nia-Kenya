@@ -25,7 +25,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="/shared/shared-ui.css" />
 </head>
-<body>
+<body class="home">
   <script src="/shared/shared-ui.js"></script>
 
   <header class="nav">
@@ -49,43 +49,52 @@
   </header>
 
   <main id="top">
-    <div class="container hero" id="opportunities">
-      <div class="hero-copy">
-        <h1>With us you have <em>somewhere to start.</em></h1>
-        <p class="lead">Jobs, internships and attachments for Kenyan students and graduates.</p>
-        <form id="heroSearch" class="hsearch" role="search">
-          <label class="hs-f"><i data-lucide="search" class="icon"></i><input type="search" id="hsQ" placeholder="Role or organisation" aria-label="Role or organisation" autocomplete="off" /></label>
-          <label class="hs-f"><i data-lucide="map-pin" class="icon"></i><input type="search" id="hsL" placeholder="Town or county" aria-label="Town or county" autocomplete="off" /></label>
-          <button type="submit" class="btn btn-green">Search</button>
-        </form>
-        <div class="paths" id="paths" role="group" aria-label="Type of opportunity">
-          <button type="button" class="path" data-type="job" aria-pressed="false"><i data-lucide="briefcase" class="icon"></i> Jobs</button>
-          <button type="button" class="path" data-type="internship" aria-pressed="false"><i data-lucide="graduation-cap" class="icon"></i> Internships</button>
-          <button type="button" class="path" data-type="attachment" aria-pressed="false"><i data-lucide="building-2" class="icon"></i> Attachments</button>
+    <div class="hx" id="opportunities">
+      <div class="hx-panel" id="heroPanel">
+        <div class="hx-main">
+        <div class="container hx-in">
+          <div class="hx-copy">
+            <h1>With us you have <em>somewhere to start.</em></h1>
+            <p class="lead">Jobs, internships and attachments for Kenyan students and graduates.</p>
+            <form id="heroSearch" class="hsearch" role="search">
+              <label class="hs-f"><i data-lucide="search" class="icon"></i><input type="search" id="hsQ" placeholder="Role or organisation" aria-label="Role or organisation" autocomplete="off" /></label>
+              <label class="hs-f"><i data-lucide="map-pin" class="icon"></i><input type="search" id="hsL" placeholder="Town or county" aria-label="Town or county" autocomplete="off" /></label>
+              <button type="submit" class="btn btn-green">Search</button>
+            </form>
+            <div class="paths" id="paths" role="group" aria-label="Type of opportunity">
+              <button type="button" class="path" data-type="job" aria-pressed="false"><i data-lucide="briefcase" class="icon"></i> Jobs</button>
+              <button type="button" class="path" data-type="internship" aria-pressed="false"><i data-lucide="graduation-cap" class="icon"></i> Internships</button>
+              <button type="button" class="path" data-type="attachment" aria-pressed="false"><i data-lucide="building-2" class="icon"></i> Attachments</button>
+            </div>
+          </div>
         </div>
-        <div class="checks">
+        <img class="hx-art" src="/assets/images/hero-person.webp" alt="A young woman in a colourful headwrap smiling at her phone" width="877" height="1125" />
+        </div>
+        <div class="hx-strip"><div class="container checks">
           <span><i data-lucide="check" class="icon"></i> Free to join and browse</span>
           <span><i data-lucide="check" class="icon"></i> Reviewed before going live</span>
           <span><i data-lucide="check" class="icon"></i> Works on any phone</span>
-        </div>
-      </div>
-
-      <div class="preview">
-        <div class="pv-head"><h2 id="latestTitle">Latest opportunities</h2><span id="latestCount"></span></div>
-        <div id="latest" aria-live="polite"><div class="pv-card sk"></div><div class="pv-card sk"></div><div class="pv-card sk"></div></div>
+        </div></div>
       </div>
     </div>
+
+    <section id="results" class="hidden" aria-labelledby="latestTitle">
+      <div class="container">
+        <div class="pv-head"><h2 id="latestTitle" tabindex="-1">Latest opportunities</h2><span id="latestCount"></span><button type="button" class="btn btn-ghost" id="clearSearch"><i data-lucide="x" class="icon"></i> Clear</button></div>
+        <div id="latest" aria-live="polite"></div>
+      </div>
+    </section>
 
     <div class="container stats hidden" id="stats"></div>
     <div class="container logos hidden" id="logos"></div>
 
-    <section id="how" class="alt">
+    <section id="how">
       <div class="container">
-        <div class="sec-head"><h2>From sign-up to applied</h2><p>One profile and one CV, used for every application.</p></div>
-        <ol class="steps">
-          <li><span class="step-n">1</span><h3>Create your profile</h3><p>Add your course, institution and CV once. Your details are seen by you, the Nia team and the employers you apply to.</p></li>
-          <li><span class="step-n">2</span><h3>Find what fits</h3><p>Search by role, place, type and work mode. Save listings and switch on alerts.</p></li>
-          <li><span class="step-n">3</span><h3>Apply and follow up</h3><p>Send what the employer asks for, then watch each application move from submitted to a decision.</p></li>
+        <h2 class="big-h">Get started in 3 simple steps</h2>
+        <ol class="stack" id="stack">
+          <li class="sc sc-light"><div class="sc-t"><h3>Sign up</h3><p>Create your account in a few minutes. Joining and browsing are free.</p><button type="button" class="btn btn-green" data-open-auth="signup">Create account</button></div><img src="/assets/images/start-1.svg" alt="Sample sign-up form" loading="lazy" /></li>
+          <li class="sc sc-green"><div class="sc-t"><h3>Build your profile</h3><p>Add your course, institution and CV once. They go with every application you send.</p></div><img src="/assets/images/start-2.svg" alt="Sample profile and CV" loading="lazy" /></li>
+          <li class="sc sc-dark"><div class="sc-t"><h3>Apply and follow up</h3><p>Applying needs a membership, from KES <span class="from-price">130</span>. Then watch each application move to a decision.</p></div><img src="/assets/images/start-3.svg" alt="Sample application progress" loading="lazy" /></li>
         </ol>
       </div>
     </section>
@@ -136,6 +145,24 @@
       <div class="container about">
         <div class="sec-head"><h2>About Nia</h2><p>Nia is Swahili for purpose. It gives Kenyan students and graduates one place to find a first opportunity, and gives employers one place to meet them.</p></div>
         <div class="card"><h3>David Kasimilu Nkepe</h3><p>Founder</p><p class="about-c"><i data-lucide="mail" class="icon"></i> <a href="mailto:nia.platform.ke@gmail.com">nia.platform.ke@gmail.com</a></p><a class="btn btn-ghost" href="/legal/legal-contact.html">Contact us</a></div>
+      </div>
+    </section>
+
+    <section id="answers">
+      <div class="container ans">
+        <div>
+          <h2 class="ans-h">Get answers before you apply</h2>
+          <p class="lead">Quick answers to what students ask most. For anything else, email us and the Nia team will reply.</p>
+          <a class="btn btn-ghost btn-lg" href="mailto:nia.platform.ke@gmail.com"><i data-lucide="mail" class="icon"></i> Email the Nia team</a>
+        </div>
+        <div class="chat" id="chat">
+          <img src="/assets/images/answers-photo.webp" alt="A young woman reading on her phone" width="900" height="1125" loading="lazy" />
+          <ul aria-label="Example question and answer">
+            <li class="m-n">Hi, this is Nia.<br>How can we help you today?</li>
+            <li class="m-u">I can&rsquo;t log in to my account.<br>How do I reset my password?</li>
+            <li class="m-n">Just tap &ldquo;Forgot password&rdquo; on the sign-in form, and we&rsquo;ll email you a reset link.</li>
+          </ul>
+        </div>
       </div>
     </section>
 
