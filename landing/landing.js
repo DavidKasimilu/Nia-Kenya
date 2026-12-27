@@ -84,6 +84,20 @@
   addEventListener("resize", onScroll);
   onScroll();
 
+  // App section: the phone slides aside, a line draws out and the install tile appears.
+  const stage = $("stage");
+  if (!calm.matches && "IntersectionObserver" in window) {
+    stage.classList.add("wait");
+    const so = new IntersectionObserver(([en]) => { if (en.isIntersecting) { so.disconnect(); setTimeout(() => stage.classList.remove("wait"), 350); } }, { threshold: 0.4 });
+    so.observe(stage);
+  }
+  $("installTile").addEventListener("click", () => {
+    if (window.niaCanInstall && niaCanInstall()) return; // the browser's own install prompt opens
+    $("installHelp").textContent = matchMedia("(display-mode: standalone)").matches ? "Nia is already installed on this device."
+      : /iphone|ipad|ipod/i.test(navigator.userAgent) ? "In Safari, tap Share, then Add to Home Screen."
+      : "Open your browser menu, then choose Install app or Add to Home screen.";
+  });
+
   // Support chat: messages arrive one at a time once the section is on screen.
   const chat = $("chat");
   if (!calm.matches && "IntersectionObserver" in window) {

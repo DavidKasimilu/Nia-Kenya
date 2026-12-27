@@ -92,9 +92,9 @@
       <div class="container">
         <h2 class="big-h">Get started in 3 simple steps</h2>
         <ol class="stack" id="stack">
-          <li class="sc sc-light"><div class="sc-t"><h3>Sign up</h3><p>Create your account in a few minutes. Joining and browsing are free.</p><button type="button" class="btn btn-green" data-open-auth="signup">Create account</button></div><img src="/assets/images/start-1.svg" alt="Sample sign-up form" loading="lazy" /></li>
-          <li class="sc sc-green"><div class="sc-t"><h3>Build your profile</h3><p>Add your course, institution and CV once. They go with every application you send.</p></div><img src="/assets/images/start-2.svg" alt="Sample profile and CV" loading="lazy" /></li>
-          <li class="sc sc-dark"><div class="sc-t"><h3>Apply and follow up</h3><p>Applying needs a membership, from KES <span class="from-price">130</span>. Then watch each application move to a decision.</p></div><img src="/assets/images/start-3.svg" alt="Sample application progress" loading="lazy" /></li>
+          <li class="sc sc-light"><div class="sc-t"><h3>Sign up</h3><p>Create your account in a few minutes. Joining and browsing are free.</p><button type="button" class="btn btn-green" data-open-auth="signup">Create account</button></div><div class="sc-m s1"><img src="/assets/images/step-1.webp" alt="A man on a bench looking at his phone" width="900" height="1125" loading="lazy" /><div class="ui" aria-hidden="true"><div class="ui-f"><small>Email</small><span>jane@mail.com</span></div><div class="ui-f"><small>Password</small><span>**********</span></div><div class="ui-b">Sign up</div></div></div></li>
+          <li class="sc sc-green"><div class="sc-t"><h3>Build your profile</h3><p>Add your course, institution and CV once. They go with every application you send.</p></div><div class="sc-m s2"><img src="/assets/images/step-2.webp" alt="A man in a blue shirt smiling at his phone" width="900" height="1125" loading="lazy" /><div class="ui" aria-hidden="true"><div class="ui-f"><small>Course</small><span>BSc IT</span></div><div class="ui-f"><small>CV</small><span>my-cv.pdf</span></div><div class="ui-b">Save profile</div></div></div></li>
+          <li class="sc sc-dark"><div class="sc-t"><h3>Apply and follow up</h3><p>Applying needs a membership, from KES <span class="from-price">130</span>. Then watch each application move to a decision.</p></div><div class="sc-m s3"><img src="/assets/images/step-3.webp" alt="Hands holding a phone" width="900" height="1125" loading="lazy" /><div class="ui" aria-hidden="true"><div class="ui-h">ICT Attachment</div><div class="ui-2"><div class="ui-f"><small>Where</small><span>Voi</span></div><div class="ui-f"><small>Closes</small><span>12 Jan</span></div></div><div class="ui-2"><div class="ui-b">Save</div><div class="ui-b">Apply</div></div></div></div></li>
         </ol>
       </div>
     </section>
@@ -109,9 +109,15 @@
             <li><i data-lucide="check" class="icon"></i> A CV and attachment letter builder</li>
             <li><i data-lucide="check" class="icon"></i> Messages and notifications in one place</li>
           </ul>
-          <button class="btn btn-ghost btn-lg hidden" data-install><i data-lucide="download" class="icon"></i> Install the app</button>
         </div>
-        <figure class="phone"><img src="/assets/images/landing-app-screen.png" alt="The Nia student view on a phone, showing sample listings" width="390" height="780" loading="lazy" /><figcaption>The student view, with sample listings.</figcaption></figure>
+        <div class="stage" id="stage">
+          <svg class="wire" viewBox="0 0 560 620" aria-hidden="true"><path pathLength="1" d="M262 100 H130 Q112 100 112 118 V210" /></svg>
+          <div class="inst">
+            <button type="button" class="inst-tile" id="installTile" data-install aria-describedby="installHelp"><span class="inst-ic"><i data-lucide="download" class="icon"></i></span><b>Install app</b></button>
+            <p id="installHelp" aria-live="polite"></p>
+          </div>
+          <figure class="phone"><img src="/assets/images/landing-app-screen.png" alt="The Nia student view on a phone, showing sample listings" width="390" height="780" loading="lazy" /><figcaption>The student view, with sample listings.</figcaption></figure>
+        </div>
       </div>
     </section>
 
