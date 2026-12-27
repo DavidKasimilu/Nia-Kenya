@@ -160,6 +160,7 @@ function oppForm(o = {}) {
   <div class="two"><div class="form-group"><label>Company</label><input name="company" required value="${esc(o.company)}"></div><div class="form-group"><label>Location</label><input name="location" required value="${esc(o.location)}"></div></div>
   <div class="two"><div class="form-group"><label>Type</label><select name="type">${["Job", "Internship", "Attachment"].map((t) => `<option ${o.type === t ? "selected" : ""}>${t}</option>`).join("")}</select></div>
   <div class="form-group"><label>Status</label><select name="status">${["published", "draft", "closed"].map((t) => `<option ${(o.status || "published") === t ? "selected" : ""}>${t}</option>`).join("")}</select></div></div>
+  ${DB.extra ? `<div class="two"><div class="form-group"><label for="oW">Work mode</label><select id="oW" name="work_mode"><option value="">Not stated</option>${["On site", "Hybrid", "Remote"].map((t) => `<option ${o.work_mode === t ? "selected" : ""}>${t}</option>`).join("")}</select></div><div class="form-group"><label for="oP">Pay or stipend (optional)</label><input id="oP" name="pay" maxlength="80" placeholder="e.g. KES 15,000 a month, or Unpaid" value="${esc(o.pay)}"></div></div><div class="form-group"><label for="oD">Duration (optional)</label><input id="oD" name="duration" maxlength="60" placeholder="e.g. 3 months, or Permanent" value="${esc(o.duration)}"></div>` : ""}
   <div class="form-group"><label>Application deadline (optional)</label><input type="date" name="deadline" value="${o.deadline ? new Date(o.deadline).toLocaleDateString("en-CA") : ""}"></div>
   <div class="form-group"><label>Logo or icon (optional)</label>${o.logo_url ? `<div style="display:flex;align-items:center;gap:.7rem;margin-bottom:.4rem"><img src="${esc(o.logo_url)}" alt="" style="width:44px;height:44px;object-fit:contain;border:1px solid var(--line);border-radius:10px"><label style="font-weight:500;font-size:.88rem"><input type="checkbox" name="rmlogo"> Remove logo</label></div>` : ""}<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"><small style="color:var(--mute)">PNG, JPG or WebP, up to 1 MB. If empty, a default icon for the listing type is shown.</small></div>
   <div class="form-group"><label>Source link (where you verified it)</label><input type="url" name="source_url" placeholder="https://" value="${esc(o.source_url)}"></div>
@@ -172,6 +173,7 @@ function oppForm(o = {}) {
     e.preventDefault(); const f = new FormData(e.target), dl = f.get("deadline");
     const row = { title: f.get("title").trim(), company: f.get("company").trim(), location: f.get("location").trim(), type: f.get("type"), status: f.get("status"), description: f.get("description").trim(), deadline: dl ? new Date(dl + "T23:59:59+03:00").toISOString() : null, required_fields: f.getAll("rf"), source_url: f.get("source_url").trim() || null, verified_at: f.get("verified") ? o.verified_at || new Date().toISOString() : null };
     if (DB.archive && row.status !== "closed") row.archived_at = null;
+    if (DB.extra) ["work_mode", "pay", "duration"].forEach((k) => (row[k] = String(f.get(k) || "").trim() || null));
     $("sv").disabled = true;
     const file = f.get("logo"), bad = (t) => { const m = $("fm"); m.className = "message error"; m.textContent = t; $("sv").disabled = false; };
     if (file && file.size) {
@@ -235,10 +237,13 @@ function appDetail(a, p) {
   <dl class="dl">${rows.map((r) => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join("")}${Object.entries(a.answers || {}).map(([k, v]) => `<dt>${esc(label(k))}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
   ${cv ? `<button class="btn btn-ghost btn-sm" id="cvOpen"><i data-lucide="file-text" class="icon"></i> View CV</button>` : ""}
   <div class="form-group" style="margin-top:1rem"><label>Status</label><select id="aSt" title="The student is emailed when this becomes shortlisted, contacted or rejected.">${(a.status === "withdrawn" ? [...ST, "withdrawn"] : ST).map((s) => `<option ${a.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
-  <div class="form-group"><label>Private notes</label><textarea id="aNote" rows="3">${esc(a.admin_notes)}</textarea></div><div class="form-group"><label style="font-weight:500"><input type="checkbox" id="aPlaced" ${a.placed_at ? "checked" : ""}> Student got the place</label></div><button class="btn btn-submit" id="aSave">Save</button>`);
+  <div class="form-group"><label>Private notes</label><textarea id="aNote" rows="3"></textarea></div><div class="form-group"><label style="font-weight:500"><input type="checkbox" id="aPlaced" ${a.placed_at ? "checked" : ""}> Student got the place</label></div><button class="btn btn-submit" id="aSave">Save</button>`);
   $("x").onclick = closeModal;
   if (cv) $("cvOpen").onclick = () => openCv(cv, p.full_name || a.user_email, a.user_id);
-  $("aSave").onclick = async () => { const { error } = await sb.from("applications").update({ status: $("aSt").value, admin_notes: $("aNote").value.trim() || null, placed_at: $("aPlaced").checked ? a.placed_at || new Date().toISOString() : null }).eq("id", a.id); if (error) return toast(error.message); await log("application.update", "application", a.id, { status: $("aSt").value }); closeModal(); toast("Saved."); route(); };
+  const noteBox = $("aNote"); fillNote(noteBox, "application", a);
+  $("aSave").onclick = async () => { const text = noteBox.value.trim() || null;
+    if (DB.notes && !noteBox.disabled) { const n = await writeNote("application", a.id, text); if (n.error) return toast(n.error.message); }
+    const { error } = await sb.from("applications").update({ status: $("aSt").value, ...(DB.notes ? {} : { admin_notes: text }), placed_at: $("aPlaced").checked ? a.placed_at || new Date().toISOString() : null }).eq("id", a.id); if (error) return toast(error.message); await log("application.update", "application", a.id, { status: $("aSt").value }); closeModal(); toast("Saved."); route(); };
 }
 
 /* ---------- Users ---------- */
@@ -361,10 +366,13 @@ async function reportsView() {
     openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>${esc(REASONS[x.reason] || x.reason)}</h2><p class="sub">${esc(o.title || "Removed listing")} ${o.company ? "· " + esc(o.company) : ""}</p>
     <dl class="dl"><dt>Reported by</dt><dd>${esc(P[x.reporter_id]?.email || "unknown")}</dd><dt>Date</dt><dd>${dt(x.created_at)}</dd><dt>Details</dt><dd>${esc(x.details || "None given")}</dd><dt>Listing status</dt><dd>${esc(o.status || "removed")}</dd></dl>
     <div class="form-group"><label>Report status</label><select id="rNew">${RST.map((s) => `<option ${x.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
-    <div class="form-group"><label>Private notes</label><textarea id="rNote" rows="3">${esc(x.admin_notes)}</textarea></div>
+    <div class="form-group"><label>Private notes</label><textarea id="rNote" rows="3"></textarea></div>
     <button class="btn btn-submit" id="rSave">Save</button>${o.id && o.status === "published" ? `<button class="btn btn-ghost" id="rClose" style="width:100%;margin-top:.5rem"><i data-lucide="lock" class="icon"></i> Close this listing</button>` : ""}`);
     $("x").onclick = closeModal;
-    $("rSave").onclick = async () => { const { error } = await sb.from("listing_reports").update({ status: $("rNew").value, admin_notes: $("rNote").value.trim() || null }).eq("id", x.id); if (error) return toast(error.message); await log("report." + $("rNew").value, "report", x.id, { listing: o.title }); closeModal(); toast("Saved."); route(); };
+    const noteBox = $("rNote"); fillNote(noteBox, "report", x);
+    $("rSave").onclick = async () => { const text = noteBox.value.trim() || null;
+      if (DB.notes && !noteBox.disabled) { const n = await writeNote("report", x.id, text); if (n.error) return toast(n.error.message); }
+      const { error } = await sb.from("listing_reports").update({ status: $("rNew").value, ...(DB.notes ? {} : { admin_notes: text }) }).eq("id", x.id); if (error) return toast(error.message); await log("report." + $("rNew").value, "report", x.id, { listing: o.title }); closeModal(); toast("Saved."); route(); };
     if ($("rClose")) $("rClose").onclick = async () => { const { error } = await sb.from("opportunities").update({ status: "closed" }).eq("id", o.id); if (error) return toast(error.message); await log("opportunity.closed", "opportunity", o.id, { title: o.title, via: "report" }); closeModal(); await route(); undoToast("Listing closed.", async () => { const u = await sb.from("opportunities").update({ status: "published" }).eq("id", o.id); if (u.error) return toast(u.error.message); await log("undo.opportunity.closed", "opportunity", o.id, { title: o.title }); route(); }); };
   };
 }

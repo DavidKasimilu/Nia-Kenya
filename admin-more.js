@@ -1,14 +1,31 @@
 // Admin control: badges, overview, review queue, user profiles, search, settings, two-step sign-in, audit log.
 // Loaded after admin.js and shares its helpers.
-let DB = { archive: false, reviews: false }, MODULES = { programs: true, affiliates: true }, preset = {};
+let DB = { archive: false, reviews: false, notes: false, extra: false }, MODULES = { programs: true, affiliates: true }, preset = {};
 const ago = (days) => new Date(Date.now() - days * 864e5).toISOString();
 const kes = (n) => "KES " + Number(n || 0).toLocaleString("en-KE");
 const statTile = (icon, label, value, note) => `<div class="stat"><div class="l"><i data-lucide="${icon}" class="icon"></i>${label}</div><div class="v">${value}</div><div class="n">${note || "&nbsp;"}</div></div>`;
 
 // phase2.sql adds these. Without it the related buttons stay hidden instead of failing.
 async function probeDb() {
-  const [a, r] = await Promise.all([sb.from("opportunities").select("archived_at").limit(1), sb.from("listing_reviews").select("id").limit(1)]);
-  DB = { archive: !a.error, reviews: !r.error };
+  const [a, r, n, x] = await Promise.all([sb.from("opportunities").select("archived_at").limit(1), sb.from("listing_reviews").select("id").limit(1), sb.from("staff_notes").select("ref_id").limit(1), sb.from("opportunities").select("work_mode").limit(1)]);
+  DB = { archive: !a.error, reviews: !r.error, notes: !n.error, extra: !x.error };
+}
+
+// Team notes. After phase4-student.sql they live in a table only staff can read.
+async function readNote(kind, row) {
+  if (!DB.notes) return row.admin_notes || "";
+  const { data, error } = await sb.from("staff_notes").select("note").eq("kind", kind).eq("ref_id", String(row.id)).maybeSingle();
+  if (error) throw error;
+  return data?.note || "";
+}
+async function writeNote(kind, id, text) {
+  if (!text) return sb.from("staff_notes").delete().eq("kind", kind).eq("ref_id", String(id));
+  return sb.from("staff_notes").upsert({ kind, ref_id: String(id), note: text, updated_at: new Date().toISOString() }, { onConflict: "kind,ref_id" });
+}
+// Fills a notes box. The box stays locked until the saved note is in it, so Save cannot wipe it.
+async function fillNote(box, kind, row) {
+  box.disabled = true;
+  try { box.value = await readNote(kind, row); box.disabled = false; } catch (e) { box.placeholder = "Could not load the note."; }
 }
 
 // Programs and Affiliates stay out of the menu until they are used or switched on in Settings.
@@ -79,7 +96,7 @@ async function overview() {
   const revenue = (paid.data || []).reduce((n, p) => n + Number(p.amount_kes), 0);
   const tiles = [statTile("briefcase", "Open listings", d.opportunities_open, d.opportunities_total + " total"), statTile("inbox", "Applications", d.applications_total, d.applications_7d + " this week"), statTile("users", "Students", d.students_total, "+" + d.students_7d + " this week")];
   if (isAdmin) tiles.push(statTile("badge-check", "Active members", members.count ?? "–", "paid or granted"), statTile("banknote", "Revenue", paid.error ? "–" : kes(revenue), "last 30 days"));
-  $("view").innerHTML = (isAdmin && !(DB.archive && DB.reviews) ? `<div class="message error">Run <b>phase2.sql</b> in Supabase to turn on archiving, decline reasons and enforced two-step sign-in.</div>` : "") + attention +
+  $("view").innerHTML = (isAdmin && !(DB.archive && DB.reviews) ? `<div class="message error">Run <b>phase2.sql</b> in Supabase to turn on archiving, decline reasons and enforced two-step sign-in.</div>` : "") + (isAdmin && !(DB.notes && DB.extra) ? `<div class="message error">Run <b>phase4-student.sql</b> in Supabase. Until then, team notes can be read by people who should not see them.</div>` : "") + attention +
     `<div class="stats">${tiles.join("")}</div>
     <div class="cols"><div class="panel"><h2>Applications</h2><div id="chBar"></div><p id="chSum" class="ch-sum"></p><div id="ch"></div></div>
     <div class="panel"><h2>Latest applications</h2>${(r.data || []).map((a) => `<p class="latest"><b>${esc(a.opportunities?.title || "Removed listing")}</b><br>${a.user_id ? `<a class="lnk" href="#person/${esc(a.user_id)}">${esc(a.user_email)}</a>` : esc(a.user_email)} · ${dt(a.created_at)}</p>`).join("") || "<p class='latest'>Nothing yet.</p>"}</div></div>`;
@@ -140,7 +157,7 @@ function listingCard(o) {
   const logo = /^https?:\/\//i.test(o.logo_url || "") ? `<img src="${esc(o.logo_url)}" alt="">` : `<span>${esc((o.company || "?")[0])}</span>`;
   const src = /^https?:\/\//i.test(o.source_url || "") ? o.source_url : "";
   return `<div class="preview"><div class="pv-top">${logo}<div><h3>${esc(o.title)}</h3><p>${esc(o.company)}</p></div></div><p class="pv-meta">${esc(o.location)} · ${esc(o.type)} · ${o.deadline ? "closes " + dt(o.deadline) : "no closing date"}</p><p class="pv-body">${esc(o.description)}</p></div>
-  <dl class="dl"><dt>Asks applicants for</dt><dd>${esc((o.required_fields || []).map((k) => fields.find((f) => f.key === k)?.label || k).join(", ") || "Nothing extra")}</dd><dt>Source</dt><dd>${src ? `<a class="lnk" href="${esc(src)}" target="_blank" rel="noopener noreferrer">Open source link</a>` : "None given"}</dd></dl>`;
+  <dl class="dl">${DB.extra ? `<dt>Work mode</dt><dd>${esc(o.work_mode || "Not stated")}</dd><dt>Pay or stipend</dt><dd>${esc(o.pay || "Not stated")}</dd><dt>Duration</dt><dd>${esc(o.duration || "Not stated")}</dd>` : ""}<dt>Asks applicants for</dt><dd>${esc((o.required_fields || []).map((k) => fields.find((f) => f.key === k)?.label || k).join(", ") || "Nothing extra")}</dd><dt>Source</dt><dd>${src ? `<a class="lnk" href="${esc(src)}" target="_blank" rel="noopener noreferrer">Open source link</a>` : "None given"}</dd></dl>`;
 }
 function previewListing(o, E) {
   openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>Listing preview</h2><p class="sub">As students see it.${o.employer_id ? ` Posted by <a class="lnk" href="#person/${esc(o.employer_id)}">${esc(E[o.employer_id] || "employer")}</a>.` : ""}</p>${listingCard(o)}${o.status === "pending" ? `<button class="btn btn-green" id="rv" style="width:100%">Review this listing</button>` : ""}`);

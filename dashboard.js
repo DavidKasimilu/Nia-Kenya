@@ -7,7 +7,11 @@ const icons = () => window.__icons && window.__icons();
 const TYPE_ICON = { job: "briefcase", internship: "graduation-cap", attachment: "building-2" };
 const TYPES = ["All", "Job", "Internship", "Attachment"], PAGE = 12, NONE = "00000000-0000-0000-0000-000000000000";
 const REASONS = { scam: "Looks like a scam", asks_for_payment: "Asks for payment", misleading: "Misleading or inaccurate", expired: "Already closed or expired", other: "Something else" };
-const state = { user: null, profile: null, staff: false, items: [], total: 0, applied: new Set(), saved: new Set(), fields: {}, type: "All", current: null, seq: 0, subActive: false, required: false, plan: null };
+const state = { user: null, profile: null, staff: false, items: [], total: 0, applied: new Set(), saved: new Set(), fields: {}, type: "All", current: null, seq: 0, subActive: false, required: false, plan: null, extra: false, mode: "", sort: "new", selected: null };
+const wide = () => matchMedia("(min-width: 1000px)").matches;
+const day = (d, year) => new Date(d).toLocaleDateString("en-KE", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) });
+const daysLeft = (o) => (o.deadline ? Math.ceil((new Date(o.deadline) - Date.now()) / 864e5) : null);
+const closingLabel = (o) => { const n = daysLeft(o); return isOpen(o) && n !== null && n >= 0 && n <= 7 ? (n <= 1 ? "Closes today or tomorrow" : `Closes in ${n} days`) : ""; };
 const clean = (v) => v.replace(/[%,()*\\]/g, " ").trim();
 
 function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3200); }
@@ -35,21 +39,31 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.addEventListener("click", (e) => { if (!$("menu").contains(e.target)) $("menu").classList.add("hidden"); });
   $("logoutBtn").onclick = async () => { await sb.auth.signOut(); location.href = "index.html"; };
 
-  $("chips").innerHTML = TYPES.map((t) => `<button class="chip${t === state.type ? " on" : ""}" data-t="${t}">${t === "All" ? "All" : t === "Saved" ? "Saved" : t + "s"}</button>`).join("");
-  $("chips").onclick = (e) => { const b = e.target.closest(".chip"); if (!b) return; state.type = b.dataset.t; $("filterDot").classList.toggle("hidden", state.type === "All"); document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === b)); loadFeed(true); };
+  $("chips").innerHTML = [...TYPES, "Saved"].map((t) => `<button type="button" class="chip${t === state.type ? " on" : ""}" data-t="${t}" aria-pressed="${t === state.type}">${t === "All" || t === "Saved" ? t : t + "s"}</button>`).join("");
+  $("chips").onclick = (e) => { const b = e.target.closest(".chip"); if (!b) return; state.type = b.dataset.t; document.querySelectorAll("#chips .chip").forEach((c) => { c.classList.toggle("on", c === b); c.setAttribute("aria-pressed", c === b); }); loadFeed(true); };
   let t; const deb = () => { clearTimeout(t); t = setTimeout(() => loadFeed(true), 300); };
-  const dot = () => $("searchDot").classList.toggle("hidden", !($("searchInput").value.trim() || $("locationFilterInput").value.trim()));
+  const dot = () => $("searchClear").classList.toggle("hidden", !($("searchInput").value || $("locationFilterInput").value));
   $("searchInput").oninput = () => { dot(); deb(); }; $("locationFilterInput").oninput = () => { dot(); deb(); };
-  $("searchBtn").onclick = () => { const p = $("searchPanel"); p.classList.toggle("hidden"); $("searchBtn").setAttribute("aria-expanded", !p.classList.contains("hidden")); if (!p.classList.contains("hidden")) $("searchInput").focus(); };
-  $("filterBtn").onclick = () => $("chips").classList.toggle("hidden");
-  if (location.hash === "#search") $("searchBtn").click();
-  $("searchClear").onclick = () => { $("searchInput").value = ""; $("locationFilterInput").value = ""; dot(); loadFeed(true); };
+  $("searchClear").onclick = () => { $("searchInput").value = ""; $("locationFilterInput").value = ""; dot(); loadFeed(true); $("searchInput").focus(); };
+  $("sortSel").onchange = () => { state.sort = $("sortSel").value; loadFeed(true); };
+  $("workSel").onchange = () => { state.mode = $("workSel").value; loadFeed(true); };
+  const toSearch = () => { if (location.hash === "#search") { $("searchInput").focus(); history.replaceState(null, "", location.pathname); } };
+  window.addEventListener("hashchange", toSearch); toSearch();
   $("moreBtn").onclick = () => loadFeed(false); $("alertOpen").onclick = () => openAlert(false);
   $("feed").onclick = (e) => {
-    const b = e.target.closest("[data-view],[data-save],[data-report]");
-    if (!b) { const c = e.target.closest("article[data-id]"); if (c && !e.target.closest("a,button")) openJob(c.dataset.id); return; }
-    if (b.dataset.view) openJob(b.dataset.view); else if (b.dataset.save) toggleSave(b.dataset.save); else openReport(b.dataset.report);
+    const b = e.target.closest("[data-view],[data-save]");
+    if (b?.dataset.save) return toggleSave(b.dataset.save);
+    const id = b ? b.dataset.view : e.target.closest("article[data-id]")?.dataset.id;
+    if (id) openJob(id);
   };
+  // Save and Report inside the job itself, in the side panel or the window.
+  const jobActions = (e) => {
+    const b = e.target.closest("[data-save],[data-report]"); if (!b) return;
+    if (b.dataset.save) return toggleSave(b.dataset.save);
+    $("jobModal").classList.add("hidden"); openReport(b.dataset.report);
+  };
+  $("jobBody").onclick = jobActions; $("pane").onclick = jobActions;
+  matchMedia("(min-width: 1000px)").addEventListener("change", () => { closeAll(); render(); });
   ["applyClose", "applyCancel"].forEach((id) => ($(id).onclick = closeAll)); ["reportClose", "reportCancel", "payClose", "alertClose"].forEach((id) => ($(id).onclick = closeAll)); $("payGo").onclick = startPayment;
   $("jobClose").onclick = closeAll;
   ["jobModal", "applyModal", "reportModal", "payModal", "alertModal"].forEach((m) => ($(m).onclick = (e) => { if (e.target === $(m)) closeAll(); }));
@@ -57,67 +71,115 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("applyForm").onsubmit = submitApply; $("reportForm").onsubmit = submitReport;
   $("reportReason").innerHTML = `<option value="">Select a reason…</option>` + Object.entries(REASONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
 
-  const [a, s, f, su, pl, rq] = await Promise.all([
+  const [a, s, f, su, pl, rq, wm] = await Promise.all([
     sb.from("applications").select("opportunity_id").eq("user_id", session.user.id),
     sb.from("saved_listings").select("opportunity_id").eq("user_id", session.user.id),
     sb.from("application_fields").select("*"),
     sb.from("subscriptions").select("paid_until").eq("user_id", session.user.id).maybeSingle(),
     sb.from("plans").select("*").eq("active", true).order("sort_order"),
     sb.from("app_settings").select("value").eq("key", "subscriptions_required").maybeSingle(),
+    sb.from("opportunities").select("work_mode").limit(1),
   ]);
   state.subActive = !!(su.data && new Date(su.data.paid_until) > new Date()); state.plans = pl.data || []; state.plan = state.plans.find((p) => p.code === "monthly") || state.plans[0] || null; state.required = rq.data?.value === true;
   state.applied = new Set((a.data || []).map((x) => x.opportunity_id)); state.saved = new Set((s.data || []).map((x) => x.opportunity_id));
   (f.data || []).forEach((x) => (state.fields[x.key] = x));
+  state.extra = !wm.error; $("workSel").classList.toggle("hidden", !state.extra);
   loadFeed(true); icons();
+  if (window.NiaOnboard) NiaOnboard.start({ sb, user: state.user, profile: state.profile, staff: state.staff, onSaved: (p) => Object.assign(state.profile, p), showMatches: applyPreferences });
 });
 
 async function loadFeed(reset) {
   const my = ++state.seq;
-  if (reset) { state.items = []; $("feed").innerHTML = `<div class="skel"></div><div class="skel"></div><div class="skel"></div>`; $("moreBtn").classList.add("hidden"); }
-  const from = state.items.length;
-  let q = sb.from("opportunities").select("*", { count: "exact" }).order("featured", { ascending: false }).order("created_at", { ascending: false }).range(from, from + PAGE - 1);
-  if (state.type === "Saved") q = q.in("id", state.saved.size ? [...state.saved] : [NONE]); else if (state.type !== "All") q = q.ilike("type", state.type);
-  if (state.type !== "Saved") q = q.or(`deadline.is.null,deadline.gt.${new Date().toISOString()}`);
+  if (reset) { state.items = []; state.selected = null; $("feed").innerHTML = `<div class="skel"></div><div class="skel"></div><div class="skel"></div>`; $("pane").innerHTML = ""; $("moreBtn").classList.add("hidden"); $("count").textContent = "Loading…"; }
+  const from = state.items.length, saved = state.type === "Saved";
+  let q = sb.from("opportunities").select("*", { count: "exact" });
+  q = state.sort === "closing" ? q.order("deadline", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false }) : q.order("featured", { ascending: false }).order("created_at", { ascending: false });
+  q = q.range(from, from + PAGE - 1);
+  // Closed and expired listings stay out of the feed. Saved keeps them so nothing you saved vanishes.
+  if (saved) q = q.in("id", state.saved.size ? [...state.saved] : [NONE]);
+  else q = q.eq("status", "published").or(`deadline.is.null,deadline.gt.${new Date().toISOString()}`);
+  if (!saved && state.type !== "All") q = q.ilike("type", state.type);
+  if (state.mode && state.extra) q = q.eq("work_mode", state.mode);
   const s = clean($("searchInput").value), l = clean($("locationFilterInput").value);
   if (s) q = q.or(`title.ilike.%${s}%,company.ilike.%${s}%`);
   if (l) q = q.ilike("location", `%${l}%`);
   const { data, count, error } = await q; if (my !== state.seq) return;
-  if (error) { $("feed").innerHTML = `<div class="empty">Could not load opportunities. Please refresh.</div>`; return; }
+  if (error) { $("count").textContent = ""; $("feed").innerHTML = `<div class="empty">Could not load opportunities. Please refresh.</div>`; return; }
   state.items = state.items.concat(data || []); state.total = count ?? state.items.length; render();
-  if (reset && state.total === 0) maybeAutoAlert();
+  if (reset && state.total === 0 && !saved) maybeAutoAlert();
 }
 
 function render() {
-  $("feed").innerHTML = state.items.length ? state.items.map(card).join("") : `<div class="empty"><i data-lucide="${state.type === "Saved" ? "bookmark" : "search-x"}" class="icon"></i><p>${state.type === "Saved" ? "You haven't saved anything yet." : "No opportunities match your filters."}</p></div>`;
-  $("moreBtn").classList.toggle("hidden", state.items.length >= state.total); $("alertCta").classList.toggle("hidden", state.staff); icons();
+  const saved = state.type === "Saved";
+  $("count").textContent = `${state.total} ${saved ? "saved" : "open"} ${state.total === 1 ? "opportunity" : "opportunities"}`;
+  $("feed").innerHTML = state.items.length ? state.items.map(card).join("") : `<div class="empty"><i data-lucide="${saved ? "bookmark" : "search-x"}" class="icon"></i><p>${saved ? "You haven't saved anything yet." : "No opportunities match your filters."}</p></div>`;
+  $("moreBtn").classList.toggle("hidden", state.items.length >= state.total); $("alertCta").classList.toggle("hidden", state.staff);
+  $("split").classList.toggle("none", !state.items.length);
+  // On a wide screen the first job is shown beside the list. It is not counted as a view until chosen.
+  if (wide() && state.items.length) showInPane(state.items.find((x) => String(x.id) === state.selected) || state.items[0]);
+  else $("pane").innerHTML = "";
+  icons();
 }
 
 function card(o) {
-  const done = state.applied.has(o.id), open = isOpen(o), sv = state.saved.has(o.id);
-  const btn = done ? `<span class="badge"><i data-lucide="check" class="icon"></i> Applied</span>` : open ? `<button class="btn btn-primary" data-view="${esc(o.id)}">View details <i data-lucide="arrow-right" class="icon"></i></button>` : `<span class="badge gray">Closed</span>`;
-  return `<article class="job" data-id="${esc(o.id)}"><div class="job-top">${coHtml(o)}<div><h3><button type="button" class="job-link" data-view="${esc(o.id)}">${esc(o.title)}</button></h3><div class="company">${esc(o.company)}</div></div>
-  <div class="tools"><button class="tool${sv ? " on" : ""}" data-save="${esc(o.id)}" aria-label="${sv ? "Remove from saved" : "Save listing"}" title="${sv ? "Saved" : "Save"}"><i data-lucide="bookmark" class="icon"></i></button><button class="tool" data-share="${esc(o.id)}" aria-label="Share on WhatsApp" title="Share on WhatsApp"><i data-lucide="share-2" class="icon"></i></button><button class="tool" data-report="${esc(o.id)}" aria-label="Report listing" title="Report"><i data-lucide="flag" class="icon"></i></button></div></div>
-  <div class="meta"><span><i data-lucide="map-pin" class="icon"></i>${esc(o.location)}</span><span><i data-lucide="tag" class="icon"></i>${esc(o.type)}</span><span><i data-lucide="clock" class="icon"></i>${ago(o.created_at)}</span>${o.deadline ? `<span><i data-lucide="calendar" class="icon"></i>Closes ${new Date(o.deadline).toLocaleDateString("en-KE", { day: "numeric", month: "short" })}</span>` : ""}</div>
-  ${o.verified_at ? `<div style="margin:.4rem 0"><span class="badge"><i data-lucide="badge-check" class="icon"></i> Verified ${new Date(o.verified_at).toLocaleDateString("en-KE", { day: "numeric", month: "short" })}</span>${/^https?:\/\//i.test(o.source_url || "") ? ` <a href="${esc(o.source_url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;font-size:.85rem">Source</a>` : ""}</div>` : ""}
-  <p class="desc">${esc(o.description)}</p><div class="job-foot"><span style="display:flex;gap:.4rem;flex-wrap:wrap"><span class="badge gray">${esc(o.type)}</span>${o.featured ? `<span class="badge"><i data-lucide="star" class="icon"></i> Featured</span>` : ""}</span>${btn}</div></article>`;
+  const done = state.applied.has(o.id), open = isOpen(o), sv = state.saved.has(o.id), soon = closingLabel(o);
+  const bit = (icon, text) => (text ? `<span><i data-lucide="${icon}" class="icon"></i>${esc(text)}</span>` : "");
+  return `<article class="job" data-id="${esc(o.id)}"><div class="job-top">${coHtml(o)}<div class="jt"><h3><button type="button" class="job-link" data-view="${esc(o.id)}">${esc(o.title)}</button></h3><div class="company">${esc(o.company)}</div></div>
+    <button type="button" class="tool${sv ? " on" : ""}" data-save="${esc(o.id)}" aria-label="${sv ? "Remove from saved" : "Save listing"}" title="${sv ? "Saved" : "Save"}"><i data-lucide="bookmark" class="icon"></i></button></div>
+    <div class="meta">${bit("map-pin", o.location)}${bit("tag", o.type)}${bit("monitor", o.work_mode)}${bit("banknote", o.pay)}</div>
+    <div class="job-foot"><span class="tags">${done ? `<span class="badge"><i data-lucide="check" class="icon"></i> Applied</span>` : ""}${!open ? `<span class="badge gray">Closed</span>` : soon ? `<span class="badge amber">${soon}</span>` : ""}${o.verified_at ? `<span class="badge"><i data-lucide="badge-check" class="icon"></i> Verified</span>` : ""}${o.featured ? `<span class="badge gray">Featured</span>` : ""}</span><small>${open && o.deadline && !soon ? "Closes " + day(o.deadline) : ago(o.created_at)}</small></div></article>`;
 }
 
-function openJob(id) {
-  const o = state.items.find((x) => String(x.id) === String(id)); if (!o) return;
-  const done = state.applied.has(o.id), open = isOpen(o), day = (d) => new Date(d).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" });
-  const asks = (o.required_fields || []).map((k) => state.fields[k]?.label).filter(Boolean);
-  const facts = [["Location", o.location], ["Type", o.type], ["Posted", ago(o.created_at)], ["Closes", o.deadline ? day(o.deadline) : "No deadline given"]];
-  $("jobBody").innerHTML = `<div class="job-top">${coHtml(o)}<div><h2 id="jobTitle">${esc(o.title)}</h2><div class="company">${esc(o.company)}</div></div></div>
+function jobHtml(o, titleId) {
+  const sv = state.saved.has(o.id), asks = (o.required_fields || []).map((k) => state.fields[k]?.label).filter(Boolean);
+  const facts = [["Location", o.location], ["Type", o.type], ...(state.extra ? [["Work mode", o.work_mode || "Not stated"], ["Pay or stipend", o.pay || "Not stated"], ["Duration", o.duration || "Not stated"]] : []), ["Closes", o.deadline ? day(o.deadline, true) : "No deadline given"], ["Posted", ago(o.created_at)]];
+  return `<div class="job-top">${coHtml(o)}<div class="jt"><h2 id="${titleId}">${esc(o.title)}</h2><div class="company">${esc(o.company)}</div></div></div>
+    <div class="job-tools"><button type="button" class="btn btn-ghost btn-sm" data-save="${esc(o.id)}" aria-pressed="${sv}"><i data-lucide="bookmark" class="icon"></i> ${sv ? "Saved" : "Save"}</button><button type="button" class="btn btn-ghost btn-sm" data-share="${esc(o.id)}"><i data-lucide="share-2" class="icon"></i> Share</button><button type="button" class="btn btn-ghost btn-sm" data-report="${esc(o.id)}"><i data-lucide="flag" class="icon"></i> Report</button></div>
     <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
-    ${o.verified_at ? `<p class="job-ver"><span class="badge"><i data-lucide="badge-check" class="icon"></i> Verified ${day(o.verified_at)}</span>${/^https?:\/\//i.test(o.source_url || "") ? ` <a href="${esc(o.source_url)}" target="_blank" rel="noopener noreferrer">View source</a>` : ""}</p>` : ""}
+    ${o.verified_at ? `<p class="job-ver"><span class="badge"><i data-lucide="badge-check" class="icon"></i> Verified ${day(o.verified_at, true)}</span>${/^https?:\/\//i.test(o.source_url || "") ? ` <a href="${esc(o.source_url)}" target="_blank" rel="noopener noreferrer">View source</a>` : ""}</p>` : ""}
     <h3>About this opportunity</h3><p class="job-desc">${esc(o.description)}</p>
     ${asks.length ? `<h3>You will be asked for</h3><ul class="job-asks">${asks.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
+    <div data-emp></div>
     <p class="fine">Never pay an employer to be considered. If a listing asks for money, report it.</p>`;
-  $("jobBar").innerHTML = done ? `<span class="badge"><i data-lucide="check" class="icon"></i> Applied</span>` : open ? `<button class="btn btn-primary btn-lg" id="jobApply">Apply <i data-lucide="arrow-right" class="icon"></i></button>` : `<span class="badge gray">Closed</span>`;
-  if ($("jobApply")) $("jobApply").onclick = () => { closeAll(); openApply(o.id); };
-  $("jobModal").classList.remove("hidden"); $("jobBody").scrollTop = 0; $("jobClose").focus(); icons();
+}
+const barHtml = (o) => (state.applied.has(o.id) ? `<span class="applied-note"><span class="badge"><i data-lucide="check" class="icon"></i> Applied</span> <a href="profile.html#applications">Track your application</a></span>` : isOpen(o) ? `<button class="btn btn-primary btn-lg" data-apply="${esc(o.id)}">Apply <i data-lucide="arrow-right" class="icon"></i></button>` : `<span class="badge gray">Closed</span>`);
+function wireBar(box, o) { const b = box.querySelector("[data-apply]"); if (b) b.onclick = () => { closeAll(); openApply(o.id); }; }
+
+const employers = new Map();
+async function fillEmployer(box, o) {
+  if (!employers.has(o.id)) employers.set(o.id, sb.rpc("public_employer", { p_opp: String(o.id) }).then((r) => [].concat(r.data || [])[0] || null, () => null));
+  const e = await employers.get(o.id), slot = box.querySelector("[data-emp]");
+  if (!e || !slot || box.dataset.job !== String(o.id)) return;
+  const site = /^https?:\/\//i.test(e.website || "") ? e.website : "";
+  slot.innerHTML = `<h3>About the employer</h3><div class="emp-box">${/^https?:\/\//i.test(e.logo_url || "") ? `<img src="${esc(e.logo_url)}" alt="">` : ""}<div><b>${esc(e.org_name)}</b><span>${[e.location, e.since ? "On Nia since " + new Date(e.since).toLocaleDateString("en-KE", { month: "short", year: "numeric" }) : "", e.live_listings > 1 ? e.live_listings + " open listings" : ""].filter(Boolean).map(esc).join(" · ")}</span></div></div>${e.about ? `<p class="job-desc">${esc(e.about)}</p>` : ""}${site ? `<p><a class="lnk" href="${esc(site)}" target="_blank" rel="noopener noreferrer">Visit website</a></p>` : ""}`;
+}
+
+function showInPane(o) {
+  state.selected = String(o.id);
+  const p = $("pane"); p.dataset.job = state.selected;
+  p.innerHTML = `<div class="pane-body">${jobHtml(o, "paneTitle")}</div><div class="job-bar">${barHtml(o)}</div>`;
+  wireBar(p, o); fillEmployer(p, o);
+  document.querySelectorAll("#feed article").forEach((a) => a.classList.toggle("sel", a.dataset.id === state.selected));
+  icons();
+}
+function showInModal(o) {
+  state.selected = String(o.id);
+  const b = $("jobBody"); b.dataset.job = state.selected;
+  b.innerHTML = jobHtml(o, "jobTitle"); $("jobBar").innerHTML = barHtml(o); wireBar($("jobBar"), o); fillEmployer(b, o);
+  $("jobModal").classList.remove("hidden"); b.scrollTop = 0; $("jobClose").focus(); icons();
+}
+function openJob(id) {
+  const o = state.items.find((x) => String(x.id) === String(id)); if (!o) return;
+  wide() ? showInPane(o) : showInModal(o);
   // Counts one view per student per day for the employer's figures (needs phase3-employer.sql; otherwise does nothing).
   if (!state.staff) sb.rpc("log_listing_view", { p_id: String(o.id) }).then(() => {}, () => {});
+}
+// After onboarding: show what matches what they said they want.
+function applyPreferences(p) {
+  state.type = p.types?.length === 1 ? p.types[0] : "All";
+  document.querySelectorAll("#chips .chip").forEach((c) => c.classList.toggle("on", c.dataset.t === state.type));
+  $("searchInput").value = p.keyword || ""; $("locationFilterInput").value = p.location || "";
+  $("searchClear").classList.toggle("hidden", !(p.keyword || p.location)); loadFeed(true);
 }
 
 async function toggleSave(id) {
@@ -125,7 +187,8 @@ async function toggleSave(id) {
   const { error } = on ? await sb.from("saved_listings").delete().match({ user_id: state.user.id, opportunity_id: id }) : await sb.from("saved_listings").insert([{ user_id: state.user.id, opportunity_id: id }]);
   if (error) return toast(error.message);
   if (on) { state.saved.delete(id); if (state.type === "Saved") { state.items = state.items.filter((x) => x.id !== id); state.total = Math.max(0, state.total - 1); } } else state.saved.add(id);
-  render(); toast(on ? "Removed from saved." : "Saved.");
+  const open = !$("jobModal").classList.contains("hidden") && state.items.find((x) => String(x.id) === state.selected);
+  render(); if (open) showInModal(open); toast(on ? "Removed from saved." : "Saved.");
 }
 
 function openReport(id) {
@@ -203,12 +266,15 @@ async function claimReferral() {
 /* ---------- Alerts and the subscribe reminder ---------- */
 function maybeAutoAlert() {
   if (state.staff) return;
+  // Never interrupt someone who is still typing a search; the "Notify me" box is on the page.
+  if (["searchInput", "locationFilterInput"].includes(document.activeElement?.id)) return;
   const sig = [state.type, $("searchInput").value.trim(), $("locationFilterInput").value.trim()].join("|");
   try { if (sessionStorage.getItem("nia_al_sig") === sig) return; sessionStorage.setItem("nia_al_sig", sig); } catch (e) {}
   setTimeout(() => openAlert(true), 500);
 }
 async function openAlert(auto) {
   if (state.staff) return;
+  if (auto && !$("onboardModal").classList.contains("hidden")) return;
   const prefs = await NiaAlerts.load(sb, state.user.id);
   if (auto && prefs && prefs.enabled) return;
   const pre = prefs || { types: ["Job", "Internship", "Attachment"].includes(state.type) ? [state.type] : [], keyword: $("searchInput").value.trim() || null, location: $("locationFilterInput").value.trim() || null };

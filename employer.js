@@ -13,7 +13,7 @@ const badge = (s, l) => `<span class="badge b-${esc(s)}">${esc(l || s)}</span>`;
 const stageOf = (a) => (ST.includes(a.status) ? a.status : "new");
 const stars = (n) => (n ? "★".repeat(n) + "☆".repeat(5 - n) : "");
 let user, profile = {}, ep = null, fields = [], listings = [], drafts = [], apps = [], people = {}, notes = {}, declined = {}, stats = {};
-let DB = { p3: false, archive: false }, preset = {};
+let DB = { p3: false, archive: false, extra: false }, preset = {};
 // repaint redraws the page behind a window without resetting its filters. leave runs when a window is dismissed.
 let repaint = () => {}, leave = null;
 
@@ -75,7 +75,8 @@ async function render() {
   if (ep.status === "pending") return info("clock", "Application received", "We are reviewing your organisation. You will get a notification here once it is approved.");
   if (!inside) return info("clock", "Almost there", "Your account is being set up. Please refresh in a moment.");
   const [n, a] = await Promise.all([sb.from("applicant_notes").select("application_id").limit(1), sb.from("opportunities").select("archived_at").limit(1)]);
-  DB = { p3: !n.error, archive: !a.error };
+  const x = await sb.from("opportunities").select("work_mode").limit(1);
+  DB = { p3: !n.error, archive: !a.error, extra: !x.error };
   $("nav").innerHTML = NAV.map(([v, label, icon]) => `<a href="#${v}" data-v="${v}"><i data-lucide="${icon}" class="icon"></i><span>${label}</span><b class="nbadge" data-badge="${v}" hidden></b></a>`).join("") +
     `<span class="sp"></span><a class="d-only" href="#account" data-v="account"><i data-lucide="settings" class="icon"></i><span>Account</span></a><a class="d-only" href="mailto:${HELP_EMAIL}"><i data-lucide="life-buoy" class="icon"></i><span>Help</span></a><button type="button" class="d-only" data-out><i data-lucide="log-out" class="icon"></i><span>Sign out</span></button>`;
   window.addEventListener("hashchange", route); route();
@@ -228,7 +229,7 @@ function listingMenu(btn, o) {
 function listingCard(o) {
   const logo = /^https?:\/\//i.test(o.logo_url || "") ? `<img src="${esc(o.logo_url)}" alt="">` : `<span>${esc((o.company || "?")[0])}</span>`;
   const asks = (o.required_fields || []).map((k) => fields.find((f) => f.key === k)?.label || k).join(", ");
-  return `<div class="preview"><div class="pv-top">${logo}<div><h3>${esc(o.title || "Untitled")}</h3><p>${esc(o.company)}</p></div></div><p class="pv-meta">${esc(o.location)} · ${esc(o.type)} · ${o.deadline ? "closes " + dt(o.deadline) : "no closing date"}</p><p class="pv-body">${esc(o.description)}</p></div><dl class="dl"><dt>Asks applicants for</dt><dd>${esc(asks || "Nothing extra")}</dd></dl>`;
+  return `<div class="preview"><div class="pv-top">${logo}<div><h3>${esc(o.title || "Untitled")}</h3><p>${esc(o.company)}</p></div></div><p class="pv-meta">${esc(o.location)} · ${esc(o.type)} · ${o.deadline ? "closes " + dt(o.deadline) : "no closing date"}</p><p class="pv-body">${esc(o.description)}</p></div><dl class="dl">${DB.extra ? `<dt>Work mode</dt><dd>${esc(o.work_mode || "Not stated")}</dd><dt>Pay or stipend</dt><dd>${esc(o.pay || "Not stated")}</dd><dt>Duration</dt><dd>${esc(o.duration || "Not stated")}</dd>` : ""}<dt>Asks applicants for</dt><dd>${esc(asks || "Nothing extra")}</dd></dl>`;
 }
 function preview(o) { openModal(`${closeBtn}<h2>Listing preview</h2><p class="sub">As students see it.</p>${listingCard(o)}`); $("x").onclick = closeModal; }
 
@@ -240,6 +241,7 @@ function listingForm(o = {}, opts = {}) {
   <form id="lf"><div class="form-group"><label for="lT">Title</label><input id="lT" name="title" required maxlength="120" value="${esc(o.title)}"></div>
   <div class="two"><div class="form-group"><label for="lC">Company shown to students</label><input id="lC" name="company" required value="${esc(o.company || ep.org_name)}"></div><div class="form-group"><label for="lL">Location</label><input id="lL" name="location" required value="${esc(o.location || (o.title ? "" : ep.location))}"></div></div>
   <div class="two"><div class="form-group"><label for="lY">Type</label><select id="lY" name="type">${["Job", "Internship", "Attachment"].map((t) => `<option ${o.type === t ? "selected" : ""}>${t}</option>`).join("")}</select></div><div class="form-group"><label for="lD">Application deadline (optional)</label><input id="lD" type="date" name="deadline" value="${o.deadline ? new Date(o.deadline).toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" }) : ""}"></div></div>
+  ${DB.extra ? `<div class="two"><div class="form-group"><label for="lW">Work mode</label><select id="lW" name="work_mode"><option value="">Not stated</option>${["On site", "Hybrid", "Remote"].map((t) => `<option ${o.work_mode === t ? "selected" : ""}>${t}</option>`).join("")}</select></div><div class="form-group"><label for="lP">Pay or stipend</label><input id="lP" name="pay" maxlength="80" placeholder="e.g. KES 15,000 a month, or Unpaid" value="${esc(o.pay)}"></div></div><div class="form-group"><label for="lU">Duration (optional)</label><input id="lU" name="duration" maxlength="60" placeholder="e.g. 3 months, or Permanent" value="${esc(o.duration)}"></div>` : ""}
   <div class="form-group"><label for="lG">Logo (optional)</label>${!editing && ep.logo_url ? `<p class="sub">Your profile logo is used unless you choose another.</p>` : ""}${o.logo_url ? `<div style="display:flex;align-items:center;gap:.7rem;margin-bottom:.4rem"><img src="${esc(o.logo_url)}" alt="" style="width:44px;height:44px;object-fit:contain;border:1px solid var(--line);border-radius:10px"><label style="font-weight:500;font-size:.88rem"><input type="checkbox" name="rmlogo"> Remove logo</label></div>` : ""}<input id="lG" type="file" name="logo" accept="image/png,image/jpeg,image/webp"><small style="color:var(--mute)">PNG, JPG or WebP, up to 1 MB.</small></div>
   <div class="form-group"><label for="lB">Description</label><textarea id="lB" name="description" rows="5" required>${esc(o.description)}</textarea></div>
   <div class="form-group"><label>Details to collect from applicants</label><div class="checks2">${fields.map((f) => `<label><input type="checkbox" name="rf" value="${esc(f.key)}" ${req.has(f.key) ? "checked" : ""}> ${esc(f.label)}</label>`).join("")}</div></div>
@@ -249,7 +251,7 @@ function listingForm(o = {}, opts = {}) {
   $("x").onclick = closeModal;
   const read = () => {
     const f = new FormData($("lf")), dl = f.get("deadline"), text = (k) => String(f.get(k) || "").trim();
-    return { f, row: { title: text("title"), company: text("company"), location: text("location"), type: f.get("type"), description: text("description"), deadline: dl ? new Date(dl + "T23:59:59+03:00").toISOString() : null, required_fields: f.getAll("rf") } };
+    return { f, row: { title: text("title"), company: text("company"), location: text("location"), type: f.get("type"), description: text("description"), deadline: dl ? new Date(dl + "T23:59:59+03:00").toISOString() : null, required_fields: f.getAll("rf"), ...(DB.extra ? { work_mode: text("work_mode") || null, pay: text("pay") || null, duration: text("duration") || null } : {}) } };
   };
   const bad = (t) => { fail("fm", t); $("sv").disabled = false; if ($("sd")) $("sd").disabled = false; $("modalBody").scrollTop = 0; };
   // Uploads the chosen logo, if any, and puts its address on the row.

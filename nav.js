@@ -15,7 +15,7 @@
   document.body.appendChild(nav); document.body.classList.add("has-bn");
   const mark = () => { nav.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.k === page)); };
   mark(); window.addEventListener("hashchange", mark);
-  nav.querySelector('[data-k="search"]').addEventListener("click", (e) => { const b = document.getElementById("searchBtn"); if (page === "home" && b) { e.preventDefault(); b.click(); } });
+  nav.querySelector('[data-k="search"]').addEventListener("click", (e) => { const b = document.getElementById("searchInput"); if (page === "home" && b) { e.preventDefault(); window.scrollTo({ top: 0 }); b.focus(); } });
   // Unread messages badge (bottom bar + desktop link)
   const targets = () => [nav.querySelector('[data-k="messages"]'), document.querySelector('.top-links a[href="messages.html"]')].filter(Boolean);
   function setMsgBadge(c) {

@@ -44,3 +44,13 @@
   .psub button{width:38px;height:38px;border-radius:50%;border:0;background:var(--soft);display:grid;place-items:center;cursor:pointer;color:var(--ink)}.psub b{font-size:1.05rem}
 }
 .pbar{height:8px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:.6rem;max-width:260px}.pfill{height:100%;background:var(--green);width:0;transition:width .4s}.phint{font-size:.8rem;color:var(--mute);margin-top:.3rem}
+
+/* ---------- Application progress (phase 4) ---------- */
+#cvCard.need{border-color:var(--green);background:var(--green-50)}#cvCard.need .cv{background:#fff}
+.appx{border:1px solid var(--line);border-radius:14px;margin-bottom:.75rem;max-width:720px;padding:0 1rem .9rem}
+.appx .app{border:0;margin:0;padding:1rem 0 .8rem;flex-wrap:wrap}.appx .app .grow{min-width:180px}
+.steps-line{list-style:none;display:flex;gap:4px;margin:0;padding:0}
+.steps-line li{flex:1;min-width:0;border-top:4px solid var(--line);padding-top:.35rem;font-size:.72rem;color:var(--mute)}
+.steps-line li.done,.steps-line li.now{border-color:var(--green);color:var(--ink)}.steps-line li.now{font-weight:700}
+.steps-line.ended li.done,.steps-line.ended li.now{border-color:#a1a1aa}
+.next{font-size:.8rem;color:var(--mute);margin-top:.45rem}

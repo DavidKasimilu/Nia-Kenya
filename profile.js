@@ -5,6 +5,13 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const icons = () => window.__icons && window.__icons();
 const STATUS = { new: "Submitted", reviewing: "In review", shortlisted: "Shortlisted", contacted: "Contacted", rejected: "Not selected", withdrawn: "Withdrawn" };
+const PATH = ["new", "reviewing", "shortlisted", "contacted"];
+const NEXT = { new: "Waiting to be read.", reviewing: "Your application is being looked at.", shortlisted: "You are on the shortlist. Watch your phone and email.", contacted: "Check your phone, email and Messages.", rejected: "Not this time. Keep applying.", withdrawn: "You withdrew this application." };
+// How far an application has got, as steps.
+function timeline(s) {
+  const steps = s === "rejected" ? ["new", "reviewing", "rejected"] : s === "withdrawn" ? ["new", "withdrawn"] : PATH, at = Math.max(0, steps.indexOf(s));
+  return `<ol class="steps-line ${s === "rejected" || s === "withdrawn" ? "ended" : ""}" aria-label="Progress: ${esc(STATUS[s] || s)}">${steps.map((k, i) => `<li class="${i < at ? "done" : i === at ? "now" : ""}" ${i === at ? 'aria-current="step"' : ""}>${STATUS[k]}</li>`).join("")}</ol><p class="next">${NEXT[s] || ""}</p>`;
+}
 let user, profile = {};
 
 function say(text, err) { const m = $("statusMessage"); m.textContent = text; m.className = "message " + (err ? "error" : "info"); window.scrollTo({ top: 0, behavior: "smooth" }); }
@@ -84,6 +91,9 @@ function renderCv() {
   $("resumeStatus").innerHTML = u ? `<a href="#" id="viewCv">View current CV</a>` : `<span style="color:var(--mute)">No CV uploaded yet</span>`;
   if (u) $("viewCv").onclick = viewCv;
   $("deleteCvBtn").classList.toggle("hidden", !u); $("uploadLbl").textContent = u ? "Replace" : "Upload";
+  // Applying needs a CV, so the upload sits at the top until there is one.
+  const card = $("cvCard"), form = $("profileForm"); u ? form.after(card) : form.before(card);
+  card.classList.toggle("need", !u);
 }
 async function uploadCv() {
   const f = $("profileResume").files[0]; if (!f) return;
@@ -136,7 +146,7 @@ async function loadApplications() {
   const { data, error } = await sb.from("applications").select("id,status,created_at,opportunities(title,company,location,type,logo_url)").eq("user_id", user.id).order("created_at", { ascending: false });
   const box = $("applicationsList");
   if (error) return (box.innerHTML = `<div class="empty">Could not load applications.</div>`);
-  box.innerHTML = (data || []).length ? data.map((a) => { const o = a.opportunities || {}, s = a.status || "new"; return `<div class="app">${coHtml(o)}<div class="grow"><h3>${esc(o.title || "Opportunity removed")}</h3><p>${esc(o.company || "")}${o.location ? " · " + esc(o.location) : ""} · Applied ${new Date(a.created_at).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}</p></div><span class="badge st-${esc(s)}">${esc(STATUS[s] || s)}</span>${["new", "reviewing"].includes(s) ? `<button class="btn btn-ghost btn-sm" data-w="${esc(a.id)}">Withdraw</button>` : ""}</div>`; }).join("") : `<div class="empty">You haven't applied to anything yet.<br><a href="dashboard.html" style="text-decoration:underline;font-weight:600">Browse opportunities</a></div>`;
+  box.innerHTML = (data || []).length ? data.map((a) => { const o = a.opportunities || {}, s = a.status || "new"; return `<div class="appx"><div class="app">${coHtml(o)}<div class="grow"><h3>${esc(o.title || "Opportunity removed")}</h3><p>${esc(o.company || "")}${o.location ? " · " + esc(o.location) : ""} · Applied ${new Date(a.created_at).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}</p></div><span class="badge st-${esc(s)}">${esc(STATUS[s] || s)}</span>${["new", "reviewing"].includes(s) ? `<button class="btn btn-ghost btn-sm" data-w="${esc(a.id)}">Withdraw</button>` : ""}</div>${timeline(s)}</div>`; }).join("") : `<div class="empty">You haven't applied to anything yet.<br><a href="dashboard.html" style="text-decoration:underline;font-weight:600">Browse opportunities</a></div>`;
 }
 
 async function changePw(e) {
