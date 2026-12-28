@@ -178,3 +178,6 @@ body.has-bn{padding-bottom:92px}
 .funnel li b{text-align:right}
 .funnel li small{color:var(--mute)}
 @media (max-width:700px){ .funnel li{grid-template-columns:minmax(0,1fr) auto;gap:.3rem .75rem} .fn-t{grid-column:1/-1;order:3} .funnel li small{grid-column:1/-1;order:4} }
+.view-h{font-size:1.4rem;letter-spacing:-.02em;margin-bottom:1rem}
+#view-search .searchbar{margin-bottom:1rem}
+.recent{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}.recent b{width:100%;font-size:.9rem}.recent .chip{min-height:44px}

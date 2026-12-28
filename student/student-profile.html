@@ -9,9 +9,9 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/assets/favicon/apple-touch-icon.png" />
   <link rel="icon" type="image/x-icon" href="/assets/favicon/favicon.ico" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+
+
+  <link rel="stylesheet" href="/shared/shared-font.css">
   <link rel="stylesheet" href="/shared/shared-base.css" /><link rel="stylesheet" href="/shared/shared-dashboard.css" /><link rel="stylesheet" href="/student/student-profile.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/demo/demo-mode.js"></script>
@@ -22,7 +22,7 @@
   <script>if (matchMedia("(max-width: 760px)").matches && /^#(profile|applications|saved|alerts|subscription|affiliate|settings)$/.test(location.hash)) document.body.classList.add("p-detail");</script>
   <header class="topbar"><div class="container topbar-in">
     <a href="/student/student-dashboard.html" class="brand" aria-label="Nia"><img src="/assets/images/logo1-tight.png" alt="Nia" width="40" height="40" /></a>
-    <nav class="top-links"><a href="/student/student-dashboard.html">Opportunities</a><a href="/student/student-programs.html">Programs</a><a href="/student/student-messages.html">Messages</a><a href="/student/student-profile.html" class="active">My profile</a></nav>
+    <nav class="top-links"><a href="/student/student-dashboard.html">Opportunities</a><a href="/student/student-dashboard.html#saved">Saved</a><a href="/student/student-dashboard.html#messages">Messages</a><a href="/student/student-profile.html" class="active">My profile</a></nav>
     <div class="me">
       <button class="avatar" id="avatarBtn" aria-label="Account menu" aria-expanded="false"></button>
       <div class="menu hidden" id="menu">
@@ -49,6 +49,7 @@
           <a href="#alerts" data-tab="alerts"><span class="mi"><i data-lucide="bell" class="icon"></i></span><span>Alerts</span><i data-lucide="chevron-right" class="icon chev"></i></a>
           <a href="#subscription" data-tab="subscription"><span class="mi"><i data-lucide="badge-check" class="icon"></i></span><span>Subscription</span><i data-lucide="chevron-right" class="icon chev"></i></a>
           <a href="#affiliate" data-tab="affiliate"><span class="mi"><i data-lucide="handshake" class="icon"></i></span><span>Affiliate program</span><i data-lucide="chevron-right" class="icon chev"></i></a>
+          <a href="/student/student-programs.html"><span class="mi"><i data-lucide="sparkles" class="icon"></i></span><span>Programs</span><i data-lucide="chevron-right" class="icon chev"></i></a>
           <a href="#settings" data-tab="settings"><span class="mi"><i data-lucide="settings" class="icon"></i></span><span>Settings</span><i data-lucide="chevron-right" class="icon chev"></i></a>
           <button id="pInstall" data-install class="hidden"><span class="mi"><i data-lucide="download" class="icon"></i></span><span>Install app</span></button>
           <hr />
@@ -149,7 +150,7 @@
   <script src="/student/student-nav.js"></script>
   <script src="/student/student-notify.js"></script>
   <!-- Lucide icons. For SRI: curl -s <URL> | openssl dgst -sha384 -binary | openssl base64 -A, then add integrity + crossorigin -->
-  <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <script src="/assets/vendor/lucide.min.js"></script>
   <script>if(window.lucide)lucide.createIcons();window.__icons=()=>window.lucide&&lucide.createIcons();</script>
   <script src="/shared/shared-pwa.js"></script>
 </body>

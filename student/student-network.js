@@ -25,7 +25,7 @@
 
   let y0 = null, pull = 0;
   addEventListener("touchstart", (e) => {
-    const blocked = busy || scrollY > 0 || e.touches.length > 1 || e.target.closest(".modal-overlay,.np,.menu");
+    const blocked = busy || (state.view || "home") !== "home" || scrollY > 0 || e.touches.length > 1 || e.target.closest(".modal-overlay,.np,.menu");
     y0 = blocked ? null : e.touches[0].clientY; pull = 0;
   }, { passive: true });
   addEventListener("touchmove", (e) => {

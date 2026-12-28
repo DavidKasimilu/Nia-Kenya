@@ -4,20 +4,19 @@
   const page = document.body.dataset.page;
   const items = [
     ["home", "/student/student-dashboard.html", "briefcase", "Opportunities"],
-    ["programs", "/student/student-programs.html", "sparkles", "Programs"],
+    ["saved", "/student/student-dashboard.html#saved", "bookmark", "Saved"],
     ["search", "/student/student-dashboard.html#search", "search", "Search"],
-    ["messages", "/student/student-messages.html", "message-square", "Messages"],
+    ["messages", "/student/student-dashboard.html#messages", "message-square", "Messages"],
     ["profile", "/student/student-profile.html", null, "Profile"],
   ];
   const nav = document.createElement("nav");
   nav.className = "bn"; nav.setAttribute("aria-label", "Main");
   nav.innerHTML = items.map(([k, href, icon, label]) => `<a href="${href}" data-k="${k}" aria-label="${label}" title="${label}">${icon ? `<i data-lucide="${icon}" class="icon"></i>` : `<span class="bn-av" id="bnAv"></span>`}<span class="bn-t">${label}</span></a>`).join("");
   document.body.appendChild(nav); document.body.classList.add("has-bn");
-  const mark = () => { nav.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.k === page)); };
+  const mark = () => { nav.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.k === document.body.dataset.page)); };
   mark(); window.addEventListener("hashchange", mark);
-  nav.querySelector('[data-k="search"]').addEventListener("click", (e) => { if (page === "home" && window.NiaSearch) { e.preventDefault(); NiaSearch.toggle(); } });
   // Unread messages badge (bottom bar + desktop link)
-  const targets = () => [nav.querySelector('[data-k="messages"]'), document.querySelector('.top-links a[href="/student/student-messages.html"]')].filter(Boolean);
+  const targets = () => [nav.querySelector('[data-k="messages"]'), document.querySelector('.top-links a[href$="#messages"]')].filter(Boolean);
   function setMsgBadge(c) {
     targets().forEach((t) => { let b = t.querySelector(".nbadge"); if (!b) { b = document.createElement("span"); b.className = "nbadge"; t.appendChild(b); } b.textContent = c > 99 ? "99+" : c; b.classList.toggle("hidden", !(c > 0)); });
   }
@@ -37,7 +36,7 @@
     } catch (e) {}
   }
   const refresh = () => { refreshMessages(); refreshJobs(); };
-  window.NiaNav = { setAvatar(html) { const el = document.getElementById("bnAv"); if (el) el.innerHTML = html; }, refreshMessages };
+  window.NiaNav = { mark, setAvatar(html) { const el = document.getElementById("bnAv"); if (el) el.innerHTML = html; }, refreshMessages };
   document.addEventListener("DOMContentLoaded", () => { refresh(); setInterval(refresh, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); }); });
   if (document.readyState !== "loading") refresh();
   if (window.lucide) window.lucide.createIcons();

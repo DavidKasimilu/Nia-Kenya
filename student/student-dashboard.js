@@ -6,6 +6,8 @@ const TYPE_ICON = { job: "briefcase", internship: "graduation-cap", attachment: 
 const TYPES = ["All", "Job", "Internship", "Attachment"], PAGE = 12, NONE = "00000000-0000-0000-0000-000000000000";
 const REASONS = { scam: "Looks like a scam", asks_for_payment: "Asks for payment", misleading: "Misleading or inaccurate", expired: "Already closed or expired", other: "Something else" };
 const state = { user: null, profile: null, staff: false, items: [], total: 0, applied: new Set(), saved: new Set(), fields: {}, type: "All", current: null, seq: 0, subActive: false, required: false, plan: null, extra: false, mode: "", sort: "new", selected: null };
+const find = (id) => [...state.items, ...(state.savedItems || []), ...(state.found || [])].find((x) => String(x.id) === String(id));
+const feedKey = () => "nia_feed_" + state.user.id;
 const wide = () => matchMedia("(min-width: 1000px)").matches;
 const day = (d, year) => new Date(d).toLocaleDateString("en-KE", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) });
 const daysLeft = (o) => (o.deadline ? Math.ceil((new Date(o.deadline) - Date.now()) / 864e5) : null);
@@ -24,6 +26,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return (location.href = "/index.html");
   state.user = session.user;
+  paintCached();
   const { data: p } = await sb.from("profiles").select("status, role, resume_url, full_name, phone, whatsapp, county, avatar_url, referred_by").eq("id", session.user.id).maybeSingle();
   if (p?.status === "banned") { await sb.auth.signOut(); alert("Your account has been suspended. Please contact administration."); return (location.href = "/index.html"); }
   if (!p?.referred_by) claimReferral();
@@ -35,24 +38,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (state.staff) $("adminLink").classList.remove("hidden");
   $("avatarBtn").onclick = (e) => { e.stopPropagation(); const m = $("menu"); m.classList.toggle("hidden"); $("avatarBtn").setAttribute("aria-expanded", !m.classList.contains("hidden")); };
   document.addEventListener("click", (e) => { if (!$("menu").contains(e.target)) $("menu").classList.add("hidden"); });
-  $("logoutBtn").onclick = async () => { await sb.auth.signOut(); location.href = "/index.html"; };
+  $("logoutBtn").onclick = async () => { await sb.auth.signOut(); try { localStorage.removeItem(feedKey()); } catch (e) {} location.href = "/index.html"; };
 
-  $("chips").innerHTML = [...TYPES, "Saved"].map((t) => `<button type="button" class="chip${t === state.type ? " on" : ""}" data-t="${t}" aria-pressed="${t === state.type}">${t === "All" || t === "Saved" ? t : t + "s"}</button>`).join("");
+  $("chips").innerHTML = TYPES.map((t) => `<button type="button" class="chip${t === state.type ? " on" : ""}" data-t="${t}" aria-pressed="${t === state.type}">${t === "All" ? t : t + "s"}</button>`).join("");
   $("chips").onclick = (e) => { const b = e.target.closest(".chip"); if (!b) return; state.type = b.dataset.t; document.querySelectorAll("#chips .chip").forEach((c) => { c.classList.toggle("on", c === b); c.setAttribute("aria-pressed", c === b); }); loadFeed(true); };
-  let t; const deb = () => { clearTimeout(t); t = setTimeout(() => loadFeed(true), 300); };
-  const dot = () => $("searchClear").classList.toggle("hidden", !($("searchInput").value || $("locationFilterInput").value));
-  $("searchInput").oninput = () => { dot(); deb(); }; $("locationFilterInput").oninput = () => { dot(); deb(); };
-  $("searchClear").onclick = () => { $("searchInput").value = ""; $("locationFilterInput").value = ""; dot(); loadFeed(true); $("searchInput").focus(); };
   $("sortSel").onchange = () => { state.sort = $("sortSel").value; loadFeed(true); };
   $("workSel").onchange = () => { state.mode = $("workSel").value; loadFeed(true); };
-  // Search is tucked away until the search icon is used (bottom bar on phones, top bar on computers).
-  const searching = () => !$("searchBar").classList.contains("hidden");
-  $("searchToggle").onclick = () => toggleSearch(!searching());
-  if ($("searchInput").value || $("locationFilterInput").value) toggleSearch(true, false);
-  window.NiaSearch = { toggle: () => { const on = !searching(); if (on) window.scrollTo({ top: 0 }); toggleSearch(on); } };
-  $("searchBar").addEventListener("keydown", (e) => { if (e.key === "Escape") toggleSearch(false); });
-  const toSearch = () => { if (location.hash === "#search") { toggleSearch(true); history.replaceState(null, "", location.pathname); } };
-  window.addEventListener("hashchange", toSearch); toSearch();
   $("moreBtn").onclick = () => loadFeed(false); $("alertOpen").onclick = () => openAlert(false);
   $("feed").onclick = (e) => {
     const b = e.target.closest("[data-view],[data-save]");
@@ -90,38 +81,48 @@ document.addEventListener("DOMContentLoaded", async () => {
   state.extra = !wm.error; $("workSel").classList.toggle("hidden", !state.extra);
   loadFeed(true).then(openChosenJob); icons();
   if (window.NiaOnboard) NiaOnboard.start({ sb, user: state.user, profile: state.profile, staff: state.staff, onSaved: (p) => Object.assign(state.profile, p), showMatches: applyPreferences });
+  document.dispatchEvent(new Event("nia:ready"));
 });
 
 async function loadFeed(reset) {
   const my = ++state.seq;
-  if (reset) { state.items = []; state.selected = null; $("feed").innerHTML = `<div class="skel"></div><div class="skel"></div><div class="skel"></div>`; $("pane").innerHTML = ""; $("moreBtn").classList.add("hidden"); $("count").textContent = "Loading…"; }
-  const from = state.items.length, saved = state.type === "Saved";
+  const plain = state.type === "All" && !state.mode && state.sort === "new";
+  if (reset && !(plain && state.fromCache)) { state.items = []; state.selected = null; $("feed").innerHTML = `<div class="skel"></div><div class="skel"></div><div class="skel"></div>`; $("pane").innerHTML = ""; $("moreBtn").classList.add("hidden"); $("count").textContent = "Loading…"; }
+  const from = reset ? 0 : state.items.length;
   let q = sb.from("opportunities").select("*", { count: "exact" });
   q = state.sort === "closing" ? q.order("deadline", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false }) : q.order("featured", { ascending: false }).order("created_at", { ascending: false });
   q = q.range(from, from + PAGE - 1);
-  // Closed and expired listings stay out of the feed. Saved keeps them so nothing you saved vanishes.
-  if (saved) q = q.in("id", state.saved.size ? [...state.saved] : [NONE]);
-  else q = q.eq("status", "published").or(`deadline.is.null,deadline.gt.${new Date().toISOString()}`);
-  if (!saved && state.type !== "All") q = q.ilike("type", state.type);
+  // Closed and expired listings stay out of the feed.
+  q = q.eq("status", "published").or(`deadline.is.null,deadline.gt.${new Date().toISOString()}`);
+  if (state.type !== "All") q = q.ilike("type", state.type);
   if (state.mode && state.extra) q = q.eq("work_mode", state.mode);
-  const s = clean($("searchInput").value), l = clean($("locationFilterInput").value);
-  if (s) q = q.or(`title.ilike.%${s}%,company.ilike.%${s}%`);
-  if (l) q = q.ilike("location", `%${l}%`);
   const { data, count, error } = await q; if (my !== state.seq) return;
+  if (error && state.fromCache && plain) return toast("Showing your last loaded list.");
+  state.fromCache = false;
   if (error) { $("count").textContent = ""; $("feed").innerHTML = `<div class="empty">Could not load opportunities. Please refresh.</div>`; return; }
-  state.items = state.items.concat(data || []); state.total = count ?? state.items.length; render();
-  if (reset && state.total === 0 && !saved) maybeAutoAlert();
+  state.items = reset ? data || [] : state.items.concat(data || []); state.total = count ?? state.items.length; render();
+  if (reset && plain) try { localStorage.setItem(feedKey(), JSON.stringify({ items: state.items, total: state.total, saved: [...state.saved], applied: [...state.applied] })); } catch (e) {}
+  if (reset && state.total === 0) maybeAutoAlert();
+}
+
+function paintCached() {
+  try {
+    const c = JSON.parse(localStorage.getItem(feedKey())); if (!c?.items?.length) return;
+    Object.assign(state, { items: c.items.filter(isOpen), total: c.total, saved: new Set(c.saved), applied: new Set(c.applied), fromCache: true });
+    $("feed").onclick = (e) => { const id = e.target.closest("article[data-id]")?.dataset.id; if (id && !e.target.closest("[data-save]")) openJob(id); };
+    $("jobClose").onclick = closeAll; render();
+  } catch (e) {}
 }
 
 function render() {
-  const saved = state.type === "Saved";
-  $("count").textContent = `${state.total} ${saved ? "saved" : "open"} ${state.total === 1 ? "opportunity" : "opportunities"}`;
-  $("feed").innerHTML = state.items.length ? state.items.map(card).join("") : `<div class="empty"><i data-lucide="${saved ? "bookmark" : "search-x"}" class="icon"></i><p>${saved ? "You haven't saved anything yet." : "No opportunities match your filters."}</p></div>`;
+  $("count").textContent = `${state.total} open ${state.total === 1 ? "opportunity" : "opportunities"}`;
+  $("feed").innerHTML = state.items.length ? state.items.map(card).join("") : `<div class="empty"><i data-lucide="search-x" class="icon"></i><p>No opportunities match your filters.</p></div>`;
   $("moreBtn").classList.toggle("hidden", state.items.length >= state.total); $("alertCta").classList.toggle("hidden", state.staff);
   $("split").classList.toggle("none", !state.items.length);
   // On a wide screen the first job is shown beside the list. It is not counted as a view until chosen.
   if (wide() && state.items.length) showInPane(state.items.find((x) => String(x.id) === state.selected) || state.items[0]);
   else $("pane").innerHTML = "";
+  window.NiaTabs?.sync();
   icons();
 }
 
@@ -173,18 +174,10 @@ function showInModal(o) {
   $("jobModal").classList.remove("hidden"); b.scrollTop = 0; $("jobClose").focus(); icons();
 }
 function openJob(id) {
-  const o = state.items.find((x) => String(x.id) === String(id)); if (!o) return;
-  wide() ? showInPane(o) : showInModal(o);
+  const o = find(id); if (!o) return;
+  wide() && (state.view || "home") === "home" ? showInPane(o) : showInModal(o);
   // Counts one view per student per day for the employer's figures (needs database/database-06-employer-workspace.sql; otherwise does nothing).
   if (!state.staff) sb.rpc("log_listing_view", { p_id: String(o.id) }).then(() => {}, () => {});
-}
-// Shows or hides the role and location fields. Hiding them also clears them, so nothing filters unseen.
-function toggleSearch(on, focus = true) {
-  const had = $("searchInput").value || $("locationFilterInput").value;
-  $("searchBar").classList.toggle("hidden", !on);
-  document.querySelectorAll('#searchToggle, .bn [data-k="search"]').forEach((b) => { b.setAttribute("aria-expanded", on); b.classList.toggle("active", on); });
-  if (on) { if (focus) $("searchInput").focus(); return; }
-  if (had) { $("searchInput").value = ""; $("locationFilterInput").value = ""; $("searchClear").classList.add("hidden"); loadFeed(true); }
 }
 // Opens the job picked on the public listing page, once.
 async function openChosenJob() {
@@ -204,21 +197,28 @@ function applyPreferences(p) {
   state.type = p.types?.length === 1 ? p.types[0] : "All";
   document.querySelectorAll("#chips .chip").forEach((c) => c.classList.toggle("on", c.dataset.t === state.type));
   $("searchInput").value = p.keyword || ""; $("locationFilterInput").value = p.location || "";
-  $("searchClear").classList.toggle("hidden", !(p.keyword || p.location)); if (p.keyword || p.location) toggleSearch(true, false); loadFeed(true);
+  loadFeed(true); if (p.keyword || p.location) NiaTabs.search();
 }
 
+const saving = new Set();
+// Shows the change at once, then tells the server. Undone if the server refuses.
 async function toggleSave(id) {
-  const on = state.saved.has(id);
+  if (saving.has(id)) return;
+  const on = state.saved.has(id), item = find(id);
+  const paint = () => {
+    const open = !$("jobModal").classList.contains("hidden") && find(state.selected);
+    render(); if (open) showInModal(open);
+  };
+  const set = (v) => { v ? state.saved.add(id) : state.saved.delete(id); if (v && item && !state.savedItems?.some((x) => x.id === item.id)) state.savedItems?.unshift(item); paint(); };
+  saving.add(id); set(!on); toast(on ? "Removed from saved." : "Saved.");
   const { error } = on ? await sb.from("saved_listings").delete().match({ user_id: state.user.id, opportunity_id: id }) : await sb.from("saved_listings").insert([{ user_id: state.user.id, opportunity_id: id }]);
-  if (error) return toast(error.message);
-  if (on) { state.saved.delete(id); if (state.type === "Saved") { state.items = state.items.filter((x) => x.id !== id); state.total = Math.max(0, state.total - 1); } } else state.saved.add(id);
-  const open = !$("jobModal").classList.contains("hidden") && state.items.find((x) => String(x.id) === state.selected);
-  render(); if (open) showInModal(open); toast(on ? "Removed from saved." : "Saved.");
+  saving.delete(id);
+  if (error) { set(on); toast("Could not update saved. Please try again."); }
 }
 
 function openReport(id) {
   if (state.staff) return toast("Use the admin console to manage listings.");
-  const o = state.items.find((x) => x.id === id); if (!o) return;
+  const o = find(id); if (!o) return;
   state.current = o; $("reportFor").textContent = `${o.title} · ${o.company}`; $("reportForm").reset(); $("reportMsg").classList.add("hidden"); $("reportModal").classList.remove("hidden");
 }
 async function submitReport(e) {
@@ -238,7 +238,7 @@ function fieldHtml(k) {
 }
 function openApply(id) {
   if (state.staff) return toast("Administrators can't apply for opportunities.");
-  const o = state.items.find((x) => x.id === id); if (!o) return;
+  const o = find(id); if (!o) return;
   if (state.required && !state.subActive) return openPaywall(o);
   state.current = o; $("applyTitle").textContent = o.title; $("applyCompany").textContent = `${o.company} · ${o.location}`;
   $("applyFields").innerHTML = (o.required_fields || []).map(fieldHtml).join("");
@@ -328,7 +328,7 @@ function renderAlertForm(pre) {
 
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-share]"); if (!b) return;
-  const o = state.items.find((x) => String(x.id) === b.dataset.share); if (!o) return;
+  const o = find(b.dataset.share); if (!o) return;
   const link = new URL("/listing/listing.html?id=" + encodeURIComponent(o.id), location.href).href;
   window.open("https://wa.me/?text=" + encodeURIComponent(`${o.title} at ${o.company}\n${link}`), "_blank", "noopener");
 });

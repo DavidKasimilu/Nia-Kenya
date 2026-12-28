@@ -9,8 +9,8 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/assets/favicon/apple-touch-icon.png" />
   <link rel="icon" type="image/x-icon" href="/assets/favicon/favicon.ico" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+
+  <link rel="stylesheet" href="/shared/shared-font.css">
   <link rel="stylesheet" href="/shared/shared-base.css" /><link rel="stylesheet" href="/shared/shared-dashboard.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/demo/demo-mode.js"></script>
@@ -21,7 +21,7 @@
   <header class="topbar">
     <div class="container topbar-in">
       <a href="/student/student-dashboard.html" class="brand" aria-label="Nia"><img src="/assets/images/logo1-tight.png" alt="Nia" width="40" height="40" /></a>
-      <nav class="top-links"><a href="/student/student-dashboard.html">Opportunities</a><a href="/student/student-programs.html" class="active">Programs</a><a href="/student/student-messages.html">Messages</a><a href="/student/student-profile.html">My profile</a></nav>
+      <nav class="top-links"><a href="/student/student-dashboard.html">Opportunities</a><a href="/student/student-dashboard.html#saved">Saved</a><a href="/student/student-dashboard.html#messages">Messages</a><a href="/student/student-profile.html">My profile</a></nav>
       <div class="me">
         <button class="avatar" id="avatarBtn" aria-label="Account menu" aria-expanded="false"></button>
         <div class="menu hidden" id="menu">
@@ -47,7 +47,7 @@
   <script src="/student/student-nav.js"></script>
   <script src="/student/student-notify.js"></script>
   <!-- Lucide icons. For SRI run: node tools/add-sri.mjs -->
-  <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <script src="/assets/vendor/lucide.min.js"></script>
   <script>if(window.lucide)lucide.createIcons();window.__icons=()=>window.lucide&&lucide.createIcons();</script>
   <script src="/shared/shared-pwa.js"></script>
 </body>
