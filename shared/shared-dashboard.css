@@ -164,3 +164,17 @@ body.has-bn{padding-bottom:92px}
 .nbadge.jbadge{background:var(--green);color:#fff}
 .tb-btn.active{background:var(--green-50);color:var(--green-ink)}
 @media (max-width:760px){.tb-btn.desk-only{display:none}.bn a.active{background:var(--green-50);color:var(--green-ink)}.bn .jbadge{right:calc(50% - 26px)}}
+
+/* Sign-up to placement funnel (admin overview) */
+.funnel{margin-top:1.25rem}
+.fn-head{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:space-between;align-items:center;margin-bottom:.8rem}
+.fn-head h2{margin:0}
+.fn-range{display:flex;gap:.35rem}
+.fn-range [aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.funnel ol{list-style:none;display:grid;gap:.6rem;margin:0 0 .8rem;padding:0}
+.funnel li{display:grid;grid-template-columns:minmax(0,13rem) minmax(0,1fr) 3.5rem 9rem;gap:.75rem;align-items:center;font-size:.9rem}
+.fn-t{height:18px;background:#f4f4f5;border-radius:6px;overflow:hidden}
+.fn-t i{display:block;height:100%;background:var(--green);border-radius:6px}
+.funnel li b{text-align:right}
+.funnel li small{color:var(--mute)}
+@media (max-width:700px){ .funnel li{grid-template-columns:minmax(0,1fr) auto;gap:.3rem .75rem} .fn-t{grid-column:1/-1;order:3} .funnel li small{grid-column:1/-1;order:4} }

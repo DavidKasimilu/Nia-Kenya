@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Demo | Nia</title>
+  <link rel="icon" type="image/x-icon" href="/assets/favicon/favicon.ico" />
+  <link rel="stylesheet" href="/shared/shared-base.css" />
+  <style>
+    main{max-width:520px;margin:0 auto;padding:2.5rem 1.25rem}
+    h1{font-size:2rem;letter-spacing:-.03em;line-height:1.15;margin:1.25rem 0 .5rem}
+    p{color:#52525b}
+    .pick{display:block;width:100%;text-align:left;font:inherit;background:#fff;border:1px solid #e4e4e7;border-radius:16px;padding:1rem 1.2rem;margin-top:.75rem;cursor:pointer}
+    .pick:hover{border-color:#08882b}
+    .pick b{display:block}
+    .pick span{color:#71717a;font-size:.9rem}
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/assets/images/logo1-tight.png" alt="Nia" width="44" height="44" />
+    <h1>Try Nia with sample data</h1>
+    <p>Every name, company and number here is made up. Nothing you do reaches the live platform, and no payment can be made.</p>
+    <button type="button" class="pick" data-r="student"><b>Student</b><span>Find, save and apply for opportunities</span></button>
+    <button type="button" class="pick" data-r="employer"><b>Employer</b><span>Post listings and move applicants along</span></button>
+    <button type="button" class="pick" data-r="admin"><b>Nia team</b><span>Approvals, people and the sign-up to placement funnel</span></button>
+  </main>
+  <script>
+    const HOME = { student: "/student/student-dashboard.html", employer: "/employer/employer.html", admin: "/admin/admin.html" };
+    document.querySelector("main").addEventListener("click", (e) => {
+      const r = e.target.closest(".pick")?.dataset.r; if (!r) return;
+      sessionStorage.removeItem("niaDemoData"); // each demo starts fresh
+      sessionStorage.setItem("niaDemo", r);
+      location.href = HOME[r];
+    });
+  </script>
+</body>
+</html>

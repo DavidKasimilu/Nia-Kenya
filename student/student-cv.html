@@ -29,6 +29,7 @@
   <div id="out"></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/demo/demo-mode.js"></script>
 <script>
 (async () => {
   const sb = window.supabase.createClient(GATEWAY_URL, EDGE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });

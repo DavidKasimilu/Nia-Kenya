@@ -126,19 +126,8 @@ document.addEventListener("DOMContentLoaded", () => {
       })
     : null;
 
-  const ADMIN_EMAILS = [
-    "davidkasimilu71@gmail.com",
-    "nkepedavid@gmail.com"
-  ];
-
   async function routeUser(user) {
     if (loader) await loader.done();
-    const email = user.email ? user.email.toLowerCase() : "";
-    if (ADMIN_EMAILS.includes(email)) {
-      window.location.href = "/admin/admin.html";
-      return;
-    }
-
     try {
       const { data: profile } = await supabaseClient
         .from("profiles")
@@ -214,7 +203,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
           if (profile && profile.status === "banned") {
             await supabaseClient.auth.signOut();
-            showMessage("Your account has been suspended. Please contact administration. Email: nkepedavid@gmail.com", true);
+            showMessage("Your account has been suspended. Please contact administration. Email: nia.platform.ke@gmail.com", true);
             return;
           }
 

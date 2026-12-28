@@ -114,6 +114,22 @@ async function overview() {
   const m = t.data;
   $("view").insertAdjacentHTML("beforeend", `<h2 style="margin:1.5rem 0 .6rem">Traction</h2><div class="stats">${statTile("activity", "Active students", m.active_7d, "last 7 days, " + m.active_30d + " in 30")}${statTile("inbox", "Applications per listing", m.per_listing ?? "–", "published and closed listings")}${statTile("clock", "Median response", m.response_hours == null ? "–" : m.response_hours + " h", m.responded + " responses tracked")}${statTile("award", "Placements", m.placements, "marked by your team")}</div>`);
   icons();
+  await funnelPanel();
+}
+
+/* ---------- Sign-up to placement funnel ---------- */
+async function funnelPanel(days = 0) {
+  const { data: f, error } = await sb.rpc("funnel_stats", { p_days: days || null });
+  if (!$("view").querySelector(".stats")) return;
+  let box = $("funnel");
+  if (!box) { $("view").insertAdjacentHTML("beforeend", `<div class="panel funnel" id="funnel"></div>`); box = $("funnel"); }
+  if (error || !f) return (box.innerHTML = `<h2>Sign-up to placement</h2><p class="latest">Run <b>database/database-09-pitch.sql</b> in Supabase to see this funnel.</p>`);
+  const steps = [["Signed up", f.signed_up], ["Completed profile and CV", f.completed], ["Applied", f.applied], ["Shortlisted", f.shortlisted], ["Placed", f.placed]];
+  const pct = (n, of) => (of ? Math.round((n / of) * 100) + "%" : "–");
+  box.innerHTML = `<div class="fn-head"><h2>Sign-up to placement</h2><div class="fn-range" role="group" aria-label="Students who signed up">${[[0, "All time"], [90, "90 days"], [30, "30 days"]].map(([d, l]) => `<button type="button" class="btn btn-ghost btn-sm" data-days="${d}" aria-pressed="${d === days}">${l}</button>`).join("")}</div></div>
+    <ol>${steps.map(([label, n], i) => `<li><span class="fn-l">${label}</span><span class="fn-t"><i style="width:${f.signed_up ? (n / f.signed_up) * 100 : 0}%"></i></span><b>${n}</b><small>${i ? pct(n, steps[i - 1][1]) + " of the step before" : "students"}</small></li>`).join("")}</ol>
+    <p class="latest">Each step counts only students who passed the ones before it.${f.applied_incomplete ? ` ${f.applied_incomplete} more applied without a complete profile.` : ""} "Placed" is what your team has marked on applications.</p>`;
+  box.onclick = (e) => { const b = e.target.closest("[data-days]"); if (b) { e.stopPropagation(); funnelPanel(Number(b.dataset.days)); } };
 }
 
 // Bars by day, or by week for long ranges, with a labelled scale and a table of the same numbers.
