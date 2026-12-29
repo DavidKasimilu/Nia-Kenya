@@ -9,12 +9,12 @@ window.NiaMessages = (() => {
     box().innerHTML = items.length ? items.map((r) => { const m = r.opportunity_messages;
       return `<article class="msg ${r.read_at ? "" : "new"} ${open === String(m.id) ? "open" : ""}" data-m="${esc(m.id)}"><div class="mi2"><i data-lucide="${m.sender_role === "employer" ? "building-2" : "megaphone"}" class="icon"></i></div>
         <div class="mb"><div class="mh"><b>${esc(m.sender_name)}</b><small>${when(m.created_at)}</small></div><div class="mo">About: ${esc(m.opp_title)}${m.opp_company ? ", " + esc(m.opp_company) : ""}</div><h4>${esc(m.title)}</h4>${m.body ? `<p class="mt">${esc(m.body)}</p>` : ""}</div>${r.read_at ? "" : `<span class="udot" aria-label="Unread"></span>`}</article>`; }).join("")
-      : `<div class="empty"><i data-lucide="message-square" class="icon"></i><p>No messages yet</p></div>`;
+      : emptyBox("message-square", "No messages yet");
     icons();
   }
   async function load() {
     const { data, error } = await sb.from("message_recipients").select("read_at, created_at, opportunity_messages(id,title,body,opp_title,opp_company,sender_name,sender_role,created_at)").eq("user_id", state.user.id).order("created_at", { ascending: false }).limit(100);
-    if (error) { if (!items) box().innerHTML = `<div class="empty">Could not load messages. Please refresh.</div>`; return; }
+    if (error) { if (!items) box().innerHTML = emptyBox("wifi-off", "Could not load messages"); icons(); return; }
     items = (data || []).filter((r) => r.opportunity_messages); render();
   }
   box().onclick = (e) => {

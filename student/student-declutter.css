@@ -1,0 +1,35 @@
+/* Cards: one line of facts, small status icons */
+.meta.one{flex-wrap:nowrap;gap:.8rem;min-width:0}
+.meta.one span{min-width:0;white-space:nowrap}.meta.one em{font-style:normal;overflow:hidden;text-overflow:ellipsis}.meta.one .icon{flex:none}
+.job .company{display:flex;align-items:center;gap:.35rem;min-width:0}
+.job .company>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.job .company small{margin-left:auto;white-space:nowrap;font-size:.75rem}
+.mark{display:inline-flex;flex:none;color:var(--green-ink)}.mark .icon{width:16px;height:16px}.mark.soon{color:#92400e}
+/* Slimmer pills with a full-size tap area */
+.filterrow{display:flex!important;flex-wrap:nowrap!important;gap:.5rem}
+.filterrow .chips{flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;padding:6px 0;scrollbar-width:none}
+body #chips .chip,body .filter-panel button{position:relative;min-height:32px;padding:.25rem .8rem;font-size:.82rem;white-space:nowrap}
+body #chips .chip::after,body .filter-panel button::after{content:"";position:absolute;inset:-6px -2px}
+.filter-btn.on{color:var(--green-ink);background:var(--green-50)}
+.filter-panel{border:1px solid var(--line);border-radius:14px;padding:.4rem .8rem;margin-bottom:1rem}
+.filter-panel div{display:flex;flex-wrap:wrap;gap:.75rem .4rem;align-items:center;padding:.5rem 0}
+.filter-panel b{width:100%;font-size:.8rem}
+.filter-panel button{border:1px solid var(--line);border-radius:999px;background:#fff;font-weight:600;cursor:pointer}
+.filter-panel button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+/* Icon buttons. With a mouse they widen to show their label. */
+.filter-btn,.job-tools .ib{display:inline-flex;flex:none;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 .7rem;border:0;border-radius:999px;background:var(--soft);color:var(--ink);cursor:pointer}
+.job-tools{margin:0 0 .9rem;padding-right:2.75rem;justify-content:flex-end}
+.job-tools [aria-pressed=true]{color:var(--green-ink);background:var(--green-50)}
+@media (hover:hover) and (min-width:761px){
+  .ib::after,#bellBtn::after{content:attr(data-label);max-width:0;overflow:hidden;white-space:nowrap;font:600 .8rem/1 Inter,sans-serif;transition:max-width .2s,margin .2s}
+  #bellBtn::after{content:"Notifications"}
+  .ib:hover::after,.ib:focus-visible::after,#bellBtn:hover::after,#bellBtn:focus-visible::after{max-width:8rem;margin-left:.35rem}
+  body .tb-btn,body .job .tool{display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:42px;padding:0 .6rem;border-radius:999px}
+}
+/* Swipe to close */
+@media (max-width:640px){.job-body{overscroll-behavior:contain}.job-sheet::before{content:"";flex:none;width:40px;height:4px;border-radius:4px;background:var(--line);margin:8px auto 0}}
+/* Camera badge sits beside the initial, not over it */
+.p-av{overflow:visible}.p-av img{border-radius:50%}
+.p-av span{inset:auto -4px -2px auto;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:var(--ink)}
+.p-av span .icon{width:15px;height:15px}
+@media (prefers-reduced-motion:reduce){.ib::after,#bellBtn::after{transition:none}}

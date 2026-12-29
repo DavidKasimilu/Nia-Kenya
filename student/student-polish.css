@@ -1,0 +1,20 @@
+.sk{display:grid;grid-template-columns:48px 1fr;gap:.6rem .8rem;align-content:start;padding:1rem;border:1px solid var(--line);border-radius:16px;margin-bottom:.6rem}
+.feed>.sk{margin:0}
+.sk i,.sk b{display:block;border-radius:8px;background:linear-gradient(90deg,#f0f0f2,#fafafa,#f0f0f2);background-size:200% 100%}
+.sk i{width:48px;height:48px;border-radius:12px;grid-row:span 2}.sk b{height:16px;width:75%;align-self:center}.sk b:nth-of-type(2){width:45%;height:12px}
+.sk-card::after{content:"";grid-column:1/-1;height:12px;width:85%;border-radius:8px;background:#f0f0f2}
+.sk-row i{border-radius:50%}
+.empty .icon{width:32px;height:32px;margin-bottom:.5rem}.empty p{margin-bottom:.3rem}
+.fresh{flex:none;font-size:.68rem;font-weight:700;color:var(--green-ink);background:var(--green-50);border-radius:999px;padding:0 .4rem}
+.steps-line li small{display:block;font-weight:400;color:var(--mute)}
+@media (prefers-reduced-motion:no-preference){
+  .sk i,.sk b{animation:shim 1.2s infinite}
+  main>section[id^=view-],#view-profile [id^=tab-]{animation:fade .18s ease-out}
+  .modal-overlay:not(.hidden) .modal,.modal-overlay:not(.hidden) .job-sheet{animation:up .22s cubic-bezier(.2,.8,.2,1)}
+  .job-sheet{transition:transform .15s}
+  .pop .icon,.job-tools [aria-pressed=true] .icon{animation:bump .35s ease-out}
+}
+@keyframes shim{to{background-position:-200% 0}}
+@keyframes fade{from{opacity:0}}
+@keyframes up{from{translate:0 24px;opacity:0}}
+@keyframes bump{50%{scale:1.4}}

@@ -1,14 +1,16 @@
-const sb = window.supabase ? window.supabase.createClient(GATEWAY_URL, EDGE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
-const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const icons = () => window.__icons && window.__icons();
+// The Profile view inside the student dashboard.
+window.NiaProfile = (() => {
 const STATUS = { new: "Submitted", reviewing: "In review", shortlisted: "Shortlisted", contacted: "Contacted", rejected: "Not selected", withdrawn: "Withdrawn" };
 const PATH = ["new", "reviewing", "shortlisted", "contacted"];
 const NEXT = { new: "Waiting to be read.", reviewing: "Your application is being looked at.", shortlisted: "You are on the shortlist. Watch your phone and email.", contacted: "Check your phone, email and Messages.", rejected: "Not this time. Keep applying.", withdrawn: "You withdrew this application." };
-// How far an application has got, as steps.
-function timeline(s) {
-  const steps = s === "rejected" ? ["new", "reviewing", "rejected"] : s === "withdrawn" ? ["new", "withdrawn"] : PATH, at = Math.max(0, steps.indexOf(s));
-  return `<ol class="steps-line ${s === "rejected" || s === "withdrawn" ? "ended" : ""}" aria-label="Progress: ${esc(STATUS[s] || s)}">${steps.map((k, i) => `<li class="${i < at ? "done" : i === at ? "now" : ""}" ${i === at ? 'aria-current="step"' : ""}>${STATUS[k]}</li>`).join("")}</ol><p class="next">${NEXT[s] || ""}</p>`;
+// How far an application has got: Applied, Shortlisted, Placed.
+function timeline(a) {
+  const ended = a.status === "rejected" || a.status === "withdrawn";
+  const at = a.placed_at ? 2 : a.shortlisted_at || ["shortlisted", "contacted"].includes(a.status) ? 1 : 0;
+  const steps = ended ? ["Applied", ...(at ? ["Shortlisted"] : []), STATUS[a.status]] : ["Applied", "Shortlisted", "Placed"];
+  const now = ended ? steps.length - 1 : at;
+  const date = [a.created_at, a.shortlisted_at, a.placed_at], fmt = (d) => new Date(d).toLocaleDateString("en-KE", { day: "numeric", month: "short" });
+  return `<ol class="steps-line ${ended ? "ended" : ""}" aria-label="Progress: ${esc(steps[now])}">${steps.map((t, i) => `<li class="${i < now ? "done" : i === now ? "now" : ""}" ${i === now ? 'aria-current="step"' : ""}>${esc(t)}${!ended && i <= now && date[i] ? `<small>${fmt(date[i])}</small>` : ""}</li>`).join("")}</ol>`;
 }
 let user, profile = {};
 
@@ -20,26 +22,25 @@ function paintAvatars() {
   $("bigAvatar").innerHTML = (img || esc(initial())) + `<span><i data-lucide="camera" class="icon"></i></span>`;
   completeness(); $("displayFullName").textContent = profile.full_name || "Graduate"; $("menuName").textContent = profile.full_name || "Student"; icons();
 }
-const TABS = ["profile", "applications", "saved", "alerts", "subscription", "affiliate", "settings"];
-const TAB_LABEL = { profile: "Profile details", applications: "Applications", saved: "Saved", alerts: "Alerts", subscription: "Subscription", affiliate: "Affiliate program", settings: "Settings" };
-let viaMenu = false;
+const TABS = ["profile", "applications", "alerts", "subscription", "affiliate", "settings"];
+const TAB_LABEL = { profile: "Profile details", applications: "Applications", alerts: "Alerts", subscription: "Subscription", affiliate: "Affiliate program", settings: "Settings" };
+let shown = null, started = false;
 function route() {
   const h = location.hash.slice(1), mobile = matchMedia("(max-width: 760px)").matches;
   const t = TABS.includes(h) ? h : mobile ? null : "profile";
   document.body.classList.toggle("p-detail", !!t);
   TABS.forEach((x) => $("tab-" + x).classList.toggle("hidden", x !== t));
   document.querySelectorAll("#pmenu a[data-tab]").forEach((a) => a.classList.toggle("active", a.dataset.tab === t));
-  $("pTitle").textContent = TAB_LABEL[t] || ""; $("pBack").classList.toggle("hidden", !viaMenu || !t); viaMenu = false; window.scrollTo(0, 0);
+  $("pTitle").textContent = TAB_LABEL[t] || "";
+  if (shown !== null && shown !== t) window.scrollTo(0, 0);
+  shown = t;
 }
-function showTab(t) { viaMenu = true; if (location.hash.slice(1) === t) route(); else location.hash = t; }
+function showTab(t) { NiaTabs.go(t); }
 const resumePath = (v) => (v && /^https?:/.test(v) ? pathOf(v, "resumes") : v || null);
 const pathOf = (url, bucket) => (url && url.includes(`/object/public/${bucket}/`) ? decodeURIComponent(url.split(`/object/public/${bucket}/`)[1].split("?")[0]) : null);
 
-document.addEventListener("DOMContentLoaded", async () => {
-  if (!sb) return;
-  const { data: { session } } = await sb.auth.getSession();
-  if (!session) return (location.href = "/index.html");
-  user = session.user;
+async function start() {
+  user = state.user;
   const { data } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
   if (data?.status === "banned") { await sb.auth.signOut(); return (location.href = "/index.html"); }
   if (data?.role === "employer") return (location.href = "/employer/employer.html");
@@ -49,13 +50,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   [["Phone", "phone"], ["Whatsapp", "whatsapp"], ["County", "county"], ["Institution", "institution"], ["Course", "course"], ["Bio", "bio"]].forEach(([i, k]) => ($("profile" + i).value = profile[k] || ""));
   paintAvatars(); renderCv();
 
-  $("avatarBtn").onclick = (e) => { e.stopPropagation(); $("menu").classList.toggle("hidden"); };
-  document.addEventListener("click", (e) => { if (!$("menu").contains(e.target)) $("menu").classList.add("hidden"); });
-  const out = async () => { await sb.auth.signOut(); location.href = "/index.html"; };
-  $("logoutBtn").onclick = out; $("logoutBtn2").onclick = out; $("pSignout").onclick = out;
-  $("pBack").onclick = () => { history.pushState(null, "", location.pathname); route(); };
-  document.querySelectorAll("#pmenu a[data-tab]").forEach((a) => a.addEventListener("click", () => { viaMenu = true; }));
-  window.addEventListener("hashchange", route); matchMedia("(max-width: 760px)").addEventListener("change", route);
+  $("logoutBtn2").onclick = $("pSignout").onclick = () => $("logoutBtn").click();
+  $("pBack").onclick = () => { NiaTabs.go("me"); };
+  matchMedia("(max-width: 760px)").addEventListener("change", route);
   route();
   $("profileForm").onsubmit = saveProfile; $("pwForm").onsubmit = changePw;
   $("profileResume").onchange = uploadCv;
@@ -65,8 +62,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("bigAvatar").onclick = openAvatars; $("avClose").onclick = () => $("avatarModal").classList.add("hidden");
   $("avFile").onchange = uploadAvatar;
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll(".modal-overlay").forEach((m) => m.classList.add("hidden")); });
-  loadApplications(); loadSaved(); loadSub(); loadAff(); loadAlerts();
-});
+  loadApplications(); loadSub(); loadAff(); loadAlerts();
+}
 
 async function saveProfile(e) {
   e.preventDefault(); const b = $("saveProfileBtn"); b.disabled = true; b.textContent = "Saving…";
@@ -79,6 +76,7 @@ async function saveProfile(e) {
 }
 
 function completeness() {
+  Object.assign(state.profile || {}, profile);
   const need = [["full_name", "your name"], ["phone", "your phone number"], ["county", "your county"], ["institution", "your institution"], ["course", "your course"], ["bio", "a short bio"], ["resume_url", "your CV"]];
   const miss = need.filter(([k]) => !String(profile[k] || "").trim()), pct = Math.round(((need.length - miss.length) / need.length) * 100);
   if ($("pFill")) { $("pFill").style.width = pct + "%"; $("pHint").textContent = miss.length ? `Profile ${pct}% complete. Add ${miss[0][1]}.` : "Your profile is complete."; $("pBar").classList.remove("hidden"); }
@@ -141,10 +139,12 @@ async function uploadAvatar() {
 }
 
 async function loadApplications() {
-  const { data, error } = await sb.from("applications").select("id,status,created_at,opportunities(title,company,location,type,logo_url)").eq("user_id", user.id).order("created_at", { ascending: false });
+  const get = (extra) => sb.from("applications").select("id,status,created_at," + extra + "opportunities(title,company,location,type,logo_url)").eq("user_id", user.id).order("created_at", { ascending: false });
+  let { data, error } = await get("shortlisted_at,placed_at,");
+  if (error) ({ data, error } = await get("")); // a database without the newer date columns
   const box = $("applicationsList");
-  if (error) return (box.innerHTML = `<div class="empty">Could not load applications.</div>`);
-  box.innerHTML = (data || []).length ? data.map((a) => { const o = a.opportunities || {}, s = a.status || "new"; return `<div class="appx"><div class="app">${coHtml(o)}<div class="grow"><h3>${esc(o.title || "Opportunity removed")}</h3><p>${esc(o.company || "")}${o.location ? " · " + esc(o.location) : ""} · Applied ${new Date(a.created_at).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}</p></div><span class="badge st-${esc(s)}">${esc(STATUS[s] || s)}</span>${["new", "reviewing"].includes(s) ? `<button class="btn btn-ghost btn-sm" data-w="${esc(a.id)}">Withdraw</button>` : ""}</div>${timeline(s)}</div>`; }).join("") : `<div class="empty">You haven't applied to anything yet.<br><a href="/student/student-dashboard.html" style="text-decoration:underline;font-weight:600">Browse opportunities</a></div>`;
+  if (error) return (box.innerHTML = emptyBox("wifi-off", "Could not load applications"));
+  box.innerHTML = (data || []).length ? data.map((a) => { const o = a.opportunities || {}, s = a.status || "new"; return `<div class="appx"><div class="app">${coHtml(o)}<div class="grow"><h3>${esc(o.title || "Opportunity removed")}</h3><p>${esc(o.company || "")}${o.location ? " · " + esc(o.location) : ""} · Applied ${new Date(a.created_at).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}</p></div><span class="badge st-${esc(s)}">${esc(STATUS[s] || s)}</span>${["new", "reviewing"].includes(s) ? `<button class="btn btn-ghost btn-sm" data-w="${esc(a.id)}">Withdraw</button>` : ""}</div>${timeline(a)}</div>`; }).join("") : emptyBox("file-text", "No applications yet", `<a href="/student/student-dashboard.html">Browse opportunities</a>`);
 }
 
 async function changePw(e) {
@@ -156,7 +156,6 @@ async function changePw(e) {
 }
 
 /* ---------- Data download and account deletion ---------- */
-document.addEventListener("DOMContentLoaded", () => {
   $("exportBtn").onclick = async () => {
     const { data, error } = await sb.rpc("export_my_data"); if (error) return say(error.message, true);
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
@@ -176,30 +175,15 @@ document.addEventListener("DOMContentLoaded", () => {
     try { await sb.auth.signOut(); } catch (e) {}
     location.href = "/index.html";
   };
-});
 
-/* ---------- Saved listings and withdrawing ---------- */
-async function loadSaved() {
-  const box = $("savedList");
-  const { data, error } = await sb.from("saved_listings").select("created_at,opportunities(id,title,company,location,deadline,type,logo_url)").eq("user_id", user.id).order("created_at", { ascending: false });
-  if (error) return (box.innerHTML = `<div class="empty">Could not load saved listings.</div>`);
-  const rows = (data || []).filter((x) => x.opportunities);
-  box.innerHTML = rows.length ? rows.map((s) => { const o = s.opportunities; return `<div class="app">${coHtml(o)}<div class="grow"><h3>${esc(o.title)}</h3><p>${esc(o.company)} · ${esc(o.location)}${o.deadline ? " · closes " + new Date(o.deadline).toLocaleDateString("en-KE", { day: "numeric", month: "short" }) : ""}</p></div><button class="btn btn-ghost btn-sm" data-u="${esc(o.id)}">Remove</button></div>`; }).join("")  : `<div class="empty">Nothing saved yet.<br><a href="/student/student-dashboard.html" style="text-decoration:underline;font-weight:600">Browse opportunities</a></div>`;
-}
+/* ---------- Withdrawing ---------- */
 let wdId = null;
-document.addEventListener("DOMContentLoaded", () => {
-  $("savedList").onclick = async (e) => {
-    const b = e.target.closest("[data-u]"); if (!b) return;
-    const { error } = await sb.from("saved_listings").delete().match({ user_id: user.id, opportunity_id: b.dataset.u });
-    if (error) return say(error.message, true); loadSaved();
-  };
   $("applicationsList").onclick = (e) => { const b = e.target.closest("[data-w]"); if (b) { wdId = b.dataset.w; $("wdModal").classList.remove("hidden"); } };
   $("wdNo").onclick = () => $("wdModal").classList.add("hidden");
   $("wdYes").onclick = async () => {
     $("wdModal").classList.add("hidden"); const { error } = await sb.rpc("withdraw_application", { p_id: wdId });
     if (error) return say(error.message, true); say("Application withdrawn."); loadApplications();
   };
-});
 
 /* ---------- Subscription ---------- */
 let subPlans = [];
@@ -217,7 +201,7 @@ async function loadSub() {
     ${staff ? `<p style="color:var(--ink-2)">Staff accounts do not need a membership.</p>` : `
     <p style="margin-bottom:.4rem">${active ? `<span class="badge">Active</span> until <b>${fmt(end)}</b>` : `<span class="badge gray">Not subscribed</span>`}</p>
     <p style="color:var(--ink-2);font-size:.92rem;margin-bottom:.4rem">${rq.data?.value === true ? "A membership lets you apply to opportunities." : "Applications are free for now. Membership will be required soon."} Choose how long you want. Pay by M-Pesa or card through Paystack. We never charge you automatically, and we email you before it ends.</p>
-    <div id="subPlans">${NiaPlans.html(subPlans, "monthly")}</div>
+    <div id="subPlans">${NiaPlans.html(subPlans, "monthly", "subplan")}</div>
     <div id="subMsg" class="message hidden"></div>
     <button class="btn btn-green" id="subGo">${active ? "Extend membership" : "Subscribe"}</button>
     ${NiaPay.lastRef() ? `<button class="btn btn-ghost" id="subCheck" style="margin-left:.5rem">Check my last payment</button>` : ""}`}
@@ -238,7 +222,7 @@ async function loadAff() {
   const box = $("affBox"), kes = (n) => "KES " + Number(n || 0).toLocaleString("en-KE");
   if (["admin", "moderator"].includes(profile.role)) return (box.innerHTML = `<div class="pcard"><h2>Affiliate program</h2><p style="color:var(--ink-2)">Staff accounts cannot join the affiliate program.</p></div>`);
   const [{ data: s, error }, dr] = await Promise.all([sb.rpc("my_affiliate_stats"), sb.from("app_settings").select("value").eq("key", "affiliate_default_rate").maybeSingle()]);
-  if (error) return (box.innerHTML = `<div class="empty">Could not load the affiliate program.</div>`);
+  if (error) return (box.innerHTML = emptyBox("wifi-off", "Could not load the affiliate program"));
   const msg = (t, err) => { const m = $("affMsg"); if (m) { m.className = "message " + (err ? "error" : "info"); m.textContent = t; } };
   if (!s.joined) {
     const rate = Number(dr.data?.value ?? 20);
@@ -280,4 +264,6 @@ async function loadAlerts() {
 /* ---------- Opportunity icon / logo (shared look with the feed) ---------- */
 const TYPE_ICON = { job: "briefcase", internship: "graduation-cap", attachment: "building-2" };
 function coHtml(o) { return o.logo_url ? `<div class="co lg"><img src="${esc(o.logo_url)}" alt="" onerror="this.remove()"></div>` : `<div class="co ty"><i data-lucide="${TYPE_ICON[String(o.type || "").toLowerCase()] || "briefcase"}" class="icon"></i></div>`; }
-document.addEventListener("DOMContentLoaded", () => ["applicationsList", "savedList"].forEach((id) => new MutationObserver(() => icons()).observe($(id), { childList: true })));
+["applicationsList"].forEach((id) => new MutationObserver(() => icons()).observe($(id), { childList: true }));
+return { show() { route(); if (!started) { started = true; start(); } else loadApplications(); } };
+})();

@@ -19,13 +19,18 @@ function coHtml(o) { return o.logo_url ? `<div class="co lg"><img src="${esc(o.l
 function ago(iso) { const d = Math.floor((Date.now() - new Date(iso)) / 864e5); return d <= 0 ? "Today" : d === 1 ? "1 day ago" : d < 30 ? d + " days ago" : new Date(iso).toLocaleDateString("en-KE", { day: "numeric", month: "short" }); }
 function isOpen(o) { return o.status !== "closed" && (!o.deadline || new Date(o.deadline) > new Date()); }
 function avatarHtml(p, email) { const n = (p?.full_name || email || "?").trim()[0].toUpperCase(); return p?.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" onerror="this.replaceWith(document.createTextNode('${esc(n)}'))">` : esc(n); }
-const closeAll = () => ["jobModal", "applyModal", "reportModal", "payModal", "alertModal"].forEach((m) => $(m).classList.add("hidden"));
+const closeAll = () => ["jobModal", "applyModal", "reportModal", "payModal", "alertModal", "avatarModal", "confirmModal", "deleteModal", "wdModal"].forEach((m) => $(m).classList.add("hidden"));
 
 document.addEventListener("DOMContentLoaded", async () => {
   if (!sb) return;
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return (location.href = "/index.html");
   state.user = session.user;
+  try {
+    const k = "nia_seen_" + state.user.id;
+    if (sessionStorage.getItem(k) === null) { sessionStorage.setItem(k, localStorage.getItem(k) || ""); localStorage.setItem(k, new Date().toISOString()); }
+    state.since = sessionStorage.getItem(k);
+  } catch (e) {}
   paintCached();
   const { data: p } = await sb.from("profiles").select("status, role, resume_url, full_name, phone, whatsapp, county, avatar_url, referred_by").eq("id", session.user.id).maybeSingle();
   if (p?.status === "banned") { await sb.auth.signOut(); alert("Your account has been suspended. Please contact administration."); return (location.href = "/index.html"); }
@@ -42,8 +47,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   $("chips").innerHTML = TYPES.map((t) => `<button type="button" class="chip${t === state.type ? " on" : ""}" data-t="${t}" aria-pressed="${t === state.type}">${t === "All" ? t : t + "s"}</button>`).join("");
   $("chips").onclick = (e) => { const b = e.target.closest(".chip"); if (!b) return; state.type = b.dataset.t; document.querySelectorAll("#chips .chip").forEach((c) => { c.classList.toggle("on", c === b); c.setAttribute("aria-pressed", c === b); }); loadFeed(true); };
-  $("sortSel").onchange = () => { state.sort = $("sortSel").value; loadFeed(true); };
-  $("workSel").onchange = () => { state.mode = $("workSel").value; loadFeed(true); };
+  $("filterBtn").onclick = () => $("filterBtn").setAttribute("aria-expanded", !$("filterPanel").classList.toggle("hidden"));
+  $("filterPanel").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    "mode" in b.dataset ? (state.mode = b.dataset.mode) : (state.sort = b.dataset.sort);
+    b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    $("filterBtn").classList.toggle("on", !!state.mode || state.sort !== "new");
+    loadFeed(true);
+  };
   $("moreBtn").onclick = () => loadFeed(false); $("alertOpen").onclick = () => openAlert(false);
   $("feed").onclick = (e) => {
     const b = e.target.closest("[data-view],[data-save]");
@@ -60,7 +71,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("jobBody").onclick = jobActions; $("pane").onclick = jobActions;
   matchMedia("(min-width: 1000px)").addEventListener("change", () => { closeAll(); render(); });
   ["applyClose", "applyCancel"].forEach((id) => ($(id).onclick = closeAll)); ["reportClose", "reportCancel", "payClose", "alertClose"].forEach((id) => ($(id).onclick = closeAll)); $("payGo").onclick = startPayment;
-  $("jobClose").onclick = closeAll;
+  $("jobClose").onclick = closeAll; swipeToClose($("jobModal").querySelector(".job-sheet"));
   ["jobModal", "applyModal", "reportModal", "payModal", "alertModal"].forEach((m) => ($(m).onclick = (e) => { if (e.target === $(m)) closeAll(); }));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
   $("applyForm").onsubmit = submitApply; $("reportForm").onsubmit = submitReport;
@@ -78,7 +89,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   state.subActive = !!(su.data && new Date(su.data.paid_until) > new Date()); state.plans = pl.data || []; state.plan = state.plans.find((p) => p.code === "monthly") || state.plans[0] || null; state.required = rq.data?.value === true;
   state.applied = new Set((a.data || []).map((x) => x.opportunity_id)); state.saved = new Set((s.data || []).map((x) => x.opportunity_id));
   (f.data || []).forEach((x) => (state.fields[x.key] = x));
-  state.extra = !wm.error; $("workSel").classList.toggle("hidden", !state.extra);
+  state.extra = !wm.error; $("modeGroup").classList.toggle("hidden", !state.extra);
   loadFeed(true).then(openChosenJob); icons();
   if (window.NiaOnboard) NiaOnboard.start({ sb, user: state.user, profile: state.profile, staff: state.staff, onSaved: (p) => Object.assign(state.profile, p), showMatches: applyPreferences });
   document.dispatchEvent(new Event("nia:ready"));
@@ -87,7 +98,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 async function loadFeed(reset) {
   const my = ++state.seq;
   const plain = state.type === "All" && !state.mode && state.sort === "new";
-  if (reset && !(plain && state.fromCache)) { state.items = []; state.selected = null; $("feed").innerHTML = `<div class="skel"></div><div class="skel"></div><div class="skel"></div>`; $("pane").innerHTML = ""; $("moreBtn").classList.add("hidden"); $("count").textContent = "Loading…"; }
+  if (reset && !(plain && state.fromCache)) { state.items = []; state.selected = null; $("feed").innerHTML = skeleton(); $("pane").innerHTML = ""; $("moreBtn").classList.add("hidden"); $("count").textContent = "Loading…"; }
   const from = reset ? 0 : state.items.length;
   let q = sb.from("opportunities").select("*", { count: "exact" });
   q = state.sort === "closing" ? q.order("deadline", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false }) : q.order("featured", { ascending: false }).order("created_at", { ascending: false });
@@ -99,7 +110,7 @@ async function loadFeed(reset) {
   const { data, count, error } = await q; if (my !== state.seq) return;
   if (error && state.fromCache && plain) return toast("Showing your last loaded list.");
   state.fromCache = false;
-  if (error) { $("count").textContent = ""; $("feed").innerHTML = `<div class="empty">Could not load opportunities. Please refresh.</div>`; return; }
+  if (error) { $("count").textContent = ""; $("feed").innerHTML = emptyBox("wifi-off", "Could not load opportunities"); icons(); return; }
   state.items = reset ? data || [] : state.items.concat(data || []); state.total = count ?? state.items.length; render();
   if (reset && plain) try { localStorage.setItem(feedKey(), JSON.stringify({ items: state.items, total: state.total, saved: [...state.saved], applied: [...state.applied] })); } catch (e) {}
   if (reset && state.total === 0) maybeAutoAlert();
@@ -128,18 +139,19 @@ function render() {
 
 function card(o) {
   const done = state.applied.has(o.id), open = isOpen(o), sv = state.saved.has(o.id), soon = closingLabel(o);
-  const bit = (icon, text) => (text ? `<span><i data-lucide="${icon}" class="icon"></i>${esc(text)}</span>` : "");
-  return `<article class="job" data-id="${esc(o.id)}"><div class="job-top">${coHtml(o)}<div class="jt"><h3><button type="button" class="job-link" data-view="${esc(o.id)}">${esc(o.title)}</button></h3><div class="company">${esc(o.company)}</div></div>
-    <button type="button" class="tool${sv ? " on" : ""}" data-save="${esc(o.id)}" aria-label="${sv ? "Remove from saved" : "Save listing"}" title="${sv ? "Saved" : "Save"}"><i data-lucide="bookmark" class="icon"></i></button></div>
-    <div class="meta">${bit("map-pin", o.location)}${bit("tag", o.type)}${bit("monitor", o.work_mode)}${bit("banknote", o.pay)}</div>
-    <div class="job-foot"><span class="tags">${done ? `<span class="badge"><i data-lucide="check" class="icon"></i> Applied</span>` : ""}${!open ? `<span class="badge gray">Closed</span>` : soon ? `<span class="badge amber">${soon}</span>` : ""}${o.verified_at ? `<span class="badge"><i data-lucide="badge-check" class="icon"></i> Verified</span>` : ""}${o.featured ? `<span class="badge gray">Featured</span>` : ""}</span><small>${open && o.deadline && !soon ? "Closes " + day(o.deadline) : ago(o.created_at)}</small></div></article>`;
+  const bit = (icon, text) => (text ? `<span title="${esc(text)}"><i data-lucide="${icon}" class="icon"></i><em>${esc(text)}</em></span>` : "");
+  const mark = (show, icon, label, cls = "") => (show ? `<span class="mark ${cls}" role="img" aria-label="${label}" title="${label}"><i data-lucide="${icon}" class="icon"></i></span>` : "");
+  return `<article class="job" data-id="${esc(o.id)}"><div class="job-top">${coHtml(o)}<div class="jt"><h3><button type="button" class="job-link" data-view="${esc(o.id)}">${esc(o.title)}</button></h3>
+    <div class="company"><span>${esc(o.company)}</span>${state.since && new Date(o.created_at) > new Date(state.since) ? `<span class="fresh">New</span>` : ""}${mark(o.verified_at, "badge-check", "Verified")}${mark(done, "check-circle-2", "Applied")}${mark(open && soon, "clock", soon, "soon")}${!open ? `<span class="badge gray">Closed</span>` : ""}${o.featured ? `<span class="badge gray">Featured</span>` : ""}<small>${ago(o.created_at)}</small></div></div>
+    <button type="button" class="tool ib${sv ? " on" : ""}${state.popped === o.id ? " pop" : ""}" data-save="${esc(o.id)}" data-label="${sv ? "Saved" : "Save"}" aria-label="${sv ? "Remove from saved" : "Save listing"}"><i data-lucide="bookmark" class="icon"></i></button></div>
+    <div class="meta one">${bit("map-pin", o.location)}${bit("monitor", o.work_mode)}${bit("banknote", o.pay)}</div></article>`;
 }
 
 function jobHtml(o, titleId) {
   const sv = state.saved.has(o.id), asks = (o.required_fields || []).map((k) => state.fields[k]?.label).filter(Boolean);
   const facts = [["Location", o.location], ["Type", o.type], ...(state.extra ? [["Work mode", o.work_mode || "Not stated"], ["Pay or stipend", o.pay || "Not stated"], ["Duration", o.duration || "Not stated"]] : []), ["Closes", o.deadline ? day(o.deadline, true) : "No deadline given"], ["Posted", ago(o.created_at)]];
-  return `<div class="job-top">${coHtml(o)}<div class="jt"><h2 id="${titleId}">${esc(o.title)}</h2><div class="company">${esc(o.company)}</div></div></div>
-    <div class="job-tools"><button type="button" class="btn btn-ghost btn-sm" data-save="${esc(o.id)}" aria-pressed="${sv}"><i data-lucide="bookmark" class="icon"></i> ${sv ? "Saved" : "Save"}</button><button type="button" class="btn btn-ghost btn-sm" data-share="${esc(o.id)}"><i data-lucide="share-2" class="icon"></i> Share</button><button type="button" class="btn btn-ghost btn-sm" data-report="${esc(o.id)}"><i data-lucide="flag" class="icon"></i> Report</button></div>
+  return `<div class="job-tools"><button type="button" class="ib" data-save="${esc(o.id)}" data-label="${sv ? "Saved" : "Save"}" aria-label="${sv ? "Saved" : "Save"}" aria-pressed="${sv}"><i data-lucide="bookmark" class="icon"></i></button><button type="button" class="ib" data-share="${esc(o.id)}" data-label="Share" aria-label="Share"><i data-lucide="share-2" class="icon"></i></button><button type="button" class="ib" data-report="${esc(o.id)}" data-label="Report" aria-label="Report"><i data-lucide="flag" class="icon"></i></button></div>
+    <div class="job-top">${coHtml(o)}<div class="jt"><h2 id="${titleId}">${esc(o.title)}</h2><div class="company">${esc(o.company)}</div></div></div>
     <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
     ${o.verified_at ? `<p class="job-ver"><span class="badge"><i data-lucide="badge-check" class="icon"></i> Verified ${day(o.verified_at, true)}</span>${/^https?:\/\//i.test(o.source_url || "") ? ` <a href="${esc(o.source_url)}" target="_blank" rel="noopener noreferrer">View source</a>` : ""}</p>` : ""}
     <h3>About this opportunity</h3><p class="job-desc">${esc(o.description)}</p>
@@ -147,8 +159,16 @@ function jobHtml(o, titleId) {
     <div data-emp></div>
     <p class="fine">Never pay an employer to be considered. If a listing asks for money, report it.</p>`;
 }
-const barHtml = (o) => (state.applied.has(o.id) ? `<span class="applied-note"><span class="badge"><i data-lucide="check" class="icon"></i> Applied</span> <a href="/student/student-profile.html#applications">Track your application</a></span>` : isOpen(o) ? `<button class="btn btn-primary btn-lg" data-apply="${esc(o.id)}">Apply <i data-lucide="arrow-right" class="icon"></i></button>` : `<span class="badge gray">Closed</span>`);
+const barHtml = (o) => (state.applied.has(o.id) ? `<span class="applied-note"><span class="badge"><i data-lucide="check" class="icon"></i> Applied</span> <a href="/student/student-dashboard.html#applications">Track your application</a></span>` : isOpen(o) ? `<button class="btn btn-primary btn-lg" data-apply="${esc(o.id)}">Apply <i data-lucide="arrow-right" class="icon"></i></button>` : `<span class="badge gray">Closed</span>`);
 function wireBar(box, o) { const b = box.querySelector("[data-apply]"); if (b) b.onclick = () => { closeAll(); openApply(o.id); }; }
+
+function swipeToClose(sheet) {
+  let y0 = null, dy = 0;
+  sheet.addEventListener("touchstart", (e) => { y0 = $("jobBody").scrollTop <= 0 && !e.target.closest(".job-bar") ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  sheet.addEventListener("touchmove", (e) => { if (y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); sheet.style.transform = dy ? `translateY(${dy}px)` : ""; }, { passive: true });
+  const end = () => { if (y0 === null) return; y0 = null; sheet.style.transform = ""; if (dy > 110) closeAll(); };
+  sheet.addEventListener("touchend", end); sheet.addEventListener("touchcancel", end);
+}
 
 const employers = new Map();
 async function fillEmployer(box, o) {
@@ -210,7 +230,7 @@ async function toggleSave(id) {
     render(); if (open) showInModal(open);
   };
   const set = (v) => { v ? state.saved.add(id) : state.saved.delete(id); if (v && item && !state.savedItems?.some((x) => x.id === item.id)) state.savedItems?.unshift(item); paint(); };
-  saving.add(id); set(!on); toast(on ? "Removed from saved." : "Saved.");
+  saving.add(id); if (!on) { state.popped = id; setTimeout(() => (state.popped = null), 400); } set(!on); toast(on ? "Removed from saved." : "Saved.");
   const { error } = on ? await sb.from("saved_listings").delete().match({ user_id: state.user.id, opportunity_id: id }) : await sb.from("saved_listings").insert([{ user_id: state.user.id, opportunity_id: id }]);
   saving.delete(id);
   if (error) { set(on); toast("Could not update saved. Please try again."); }

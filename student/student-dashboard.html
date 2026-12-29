@@ -14,6 +14,9 @@
   <link rel="stylesheet" href="/shared/shared-font.css">
   <link rel="stylesheet" href="/shared/shared-base.css" />
   <link rel="stylesheet" href="/shared/shared-dashboard.css" />
+  <link rel="stylesheet" href="/student/student-profile.css" />
+  <link rel="stylesheet" href="/student/student-declutter.css" />
+  <link rel="stylesheet" href="/student/student-polish.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/demo/demo-mode.js"></script>
   <link rel="stylesheet" href="/shared/shared-ui.css" />
@@ -23,15 +26,15 @@
   <header class="topbar">
     <div class="container topbar-in">
       <a href="/student/student-dashboard.html" class="brand" aria-label="Nia"><img src="/assets/images/logo1-tight.png" alt="Nia" width="40" height="40" /></a>
-      <nav class="top-links"><a href="/student/student-dashboard.html" class="active">Opportunities</a><a href="/student/student-dashboard.html#saved">Saved</a><a href="/student/student-dashboard.html#messages">Messages</a><a href="/student/student-profile.html">My profile</a></nav>
-      <div class="tb-right"><button type="button" class="tb-btn desk-only" id="searchToggle" aria-label="Search" title="Search" ><i data-lucide="search" class="icon"></i></button></div>
+      <nav class="top-links"><a href="/student/student-dashboard.html" class="active">Opportunities</a><a href="/student/student-dashboard.html#saved">Saved</a><a href="/student/student-dashboard.html#messages">Messages</a><a href="/student/student-dashboard.html#me">My profile</a></nav>
+      <div class="tb-right"><button type="button" class="tb-btn ib desk-only" id="searchToggle" data-label="Search" aria-label="Search" title="Search" ><i data-lucide="search" class="icon"></i></button></div>
       <div class="me">
         <button class="avatar" id="avatarBtn" aria-label="Account menu" aria-expanded="false"></button>
         <div class="menu hidden" id="menu">
           <div class="menu-head"><b id="menuName">Student</b><span id="menuEmail"></span></div>
-          <a href="/student/student-profile.html"><i data-lucide="user" class="icon"></i> My profile</a>
+          <a href="/student/student-dashboard.html#me"><i data-lucide="user" class="icon"></i> My profile</a>
           <a href="/student/student-cv.html"><i data-lucide="file-text" class="icon"></i> CV and letter</a>
-          <a href="/student/student-profile.html#settings"><i data-lucide="settings" class="icon"></i> Settings</a>
+          <a href="/student/student-dashboard.html#settings"><i data-lucide="settings" class="icon"></i> Settings</a>
           <a href="/admin/admin.html" id="adminLink" class="hidden"><i data-lucide="layout-dashboard" class="icon"></i> Admin console</a>
           <button id="logoutBtn" class="danger"><i data-lucide="log-out" class="icon"></i> Sign out</button>
         </div>
@@ -45,15 +48,16 @@
     <section id="view-home">
     <div class="filterrow">
       <div class="chips" id="chips"></div>
-      <div class="selects">
-        <select id="workSel" class="hidden" aria-label="Work mode"><option value="">Any work mode</option><option>On site</option><option>Hybrid</option><option>Remote</option></select>
-        <select id="sortSel" aria-label="Sort"><option value="new">Newest</option><option value="closing">Closing soon</option></select>
-      </div>
+      <button type="button" class="ib filter-btn" id="filterBtn" data-label="Filter" aria-label="Filter and sort" aria-expanded="false" aria-controls="filterPanel"><i data-lucide="sliders-horizontal" class="icon"></i></button>
+    </div>
+    <div class="filter-panel hidden" id="filterPanel">
+      <div id="modeGroup" class="hidden"><b>Work mode</b><button type="button" data-mode="" aria-pressed="true">Any</button><button type="button" data-mode="On site" aria-pressed="false">On site</button><button type="button" data-mode="Hybrid" aria-pressed="false">Hybrid</button><button type="button" data-mode="Remote" aria-pressed="false">Remote</button></div>
+      <div><b>Sort by</b><button type="button" data-sort="new" aria-pressed="true">Newest</button><button type="button" data-sort="closing" aria-pressed="false">Closing soon</button></div>
     </div>
     <div class="notice-bar hidden" id="finishBar"></div>
     <div class="split" id="split">
       <div class="split-list">
-        <div class="feed" id="feed"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+        <div class="feed" id="feed"><div class="sk sk-card"><i></i><b></b><b></b></div><div class="sk sk-card"><i></i><b></b><b></b></div><div class="sk sk-card"><i></i><b></b><b></b></div></div>
         <div class="more"><button id="moreBtn" class="btn btn-ghost hidden">Load more</button></div>
         <div class="alertcta hidden" id="alertCta"><div><b>Did not find the right one?</b><span>Get an email when new opportunities match what you want.</span></div><button class="btn btn-primary" id="alertOpen"><i data-lucide="bell" class="icon"></i> Notify me</button></div>
       </div>
@@ -70,9 +74,111 @@
     </section>
     <section id="view-messages" class="hidden">
       <div class="msg-bar"><h2 class="view-h">Messages</h2><button class="btn btn-ghost hidden" id="readAll"><i data-lucide="check-check" class="icon"></i> Mark all as read</button></div>
-      <div class="msglist" id="msgList"><div class="skel"></div><div class="skel"></div></div>
+      <div class="msglist" id="msgList"><div class="sk sk-row"><i></i><b></b><b></b></div><div class="sk sk-row"><i></i><b></b><b></b></div><div class="sk sk-row"><i></i><b></b><b></b></div></div>
+    </section>
+    <section id="view-profile" class="hidden">
+    <div class="psub"><button id="pBack" aria-label="Back"><i data-lucide="chevron-left" class="icon"></i></button><b id="pTitle"></b></div>
+    <div class="p-head">
+      <button class="p-av" id="bigAvatar" aria-label="Change photo"></button>
+      <div><h1 id="displayFullName">Loading…</h1><p id="displayEmail"></p>
+        <div class="pbar hidden" id="pBar"><div class="pfill" id="pFill"></div></div><p class="phint" id="pHint"></p></div>
+    </div>
+    <div class="pwrap">
+      <nav class="pmenu" id="pmenu" aria-label="Profile sections">
+          <a href="#profile" data-tab="profile"><span class="mi"><i data-lucide="user" class="icon"></i></span><span>Profile details</span><i data-lucide="chevron-right" class="icon chev"></i></a>
+          <a href="#applications" data-tab="applications"><span class="mi"><i data-lucide="file-text" class="icon"></i></span><span>Applications</span><i data-lucide="chevron-right" class="icon chev"></i></a>
+          <a href="#alerts" data-tab="alerts"><span class="mi"><i data-lucide="bell" class="icon"></i></span><span>Alerts</span><i data-lucide="chevron-right" class="icon chev"></i></a>
+          <a href="#subscription" data-tab="subscription"><span class="mi"><i data-lucide="badge-check" class="icon"></i></span><span>Subscription</span><i data-lucide="chevron-right" class="icon chev"></i></a>
+          <a href="#affiliate" data-tab="affiliate"><span class="mi"><i data-lucide="handshake" class="icon"></i></span><span>Affiliate program</span><i data-lucide="chevron-right" class="icon chev"></i></a>
+          <a href="/student/student-programs.html"><span class="mi"><i data-lucide="sparkles" class="icon"></i></span><span>Programs</span><i data-lucide="chevron-right" class="icon chev"></i></a>
+          <a href="#settings" data-tab="settings"><span class="mi"><i data-lucide="settings" class="icon"></i></span><span>Settings</span><i data-lucide="chevron-right" class="icon chev"></i></a>
+          <button id="pInstall" data-install class="hidden"><span class="mi"><i data-lucide="download" class="icon"></i></span><span>Install app</span></button>
+          <hr />
+          <a href="/admin/admin.html" id="pAdmin" class="hidden"><span class="mi"><i data-lucide="layout-dashboard" class="icon"></i></span><span>Admin console</span><i data-lucide="chevron-right" class="icon chev"></i></a>
+          <button id="pSignout" class="danger"><span class="mi"><i data-lucide="log-out" class="icon"></i></span><span>Sign out</span></button>
+      </nav>
+      <div class="pcontent">
+    <div id="statusMessage" class="message hidden" style="max-width:720px"></div>
+
+    <section id="tab-profile">
+      <form id="profileForm" class="pcard">
+        <h2>Personal details</h2>
+        <div class="form-group"><label for="profileEmail">Email</label><input id="profileEmail" type="email" disabled /></div>
+        <div class="form-group"><label for="profileFullName">Full name</label><input id="profileFullName" required placeholder="e.g. Jane Wanjiku" /></div>
+        <div class="row2">
+          <div class="form-group"><label for="profilePhone">Phone</label><input id="profilePhone" type="tel" placeholder="+254 712 345 678" /></div>
+          <div class="form-group"><label for="profileWhatsapp">WhatsApp</label><input id="profileWhatsapp" type="tel" placeholder="+254 712 345 678" /></div>
+        </div>
+        <div class="form-group"><label for="profileCounty">County of residence</label><input id="profileCounty" placeholder="e.g. Nairobi" /></div>
+        <div class="row2">
+          <div class="form-group"><label for="profileInstitution">Institution</label><input id="profileInstitution" placeholder="e.g. Taita Taveta University" /></div>
+          <div class="form-group"><label for="profileCourse">Course</label><input id="profileCourse" placeholder="e.g. BSc Computer Science" /></div>
+        </div>
+        <div class="form-group"><label for="profileBio">About you</label><textarea id="profileBio" rows="3" placeholder="Career goals and skills"></textarea></div>
+        <button type="submit" class="btn btn-primary" id="saveProfileBtn">Save changes</button>
+      </form>
+      <div class="pcard" id="cvCard">
+        <h2>Your CV</h2>
+        <div class="cv">
+          <i data-lucide="file-text" class="icon"></i><div class="grow" id="resumeStatus"></div>
+          <label class="btn btn-ghost btn-sm" for="profileResume"><i data-lucide="upload" class="icon"></i> <span id="uploadLbl">Upload</span></label>
+          <input type="file" id="profileResume" accept=".pdf,.doc,.docx" class="hidden" />
+          <button type="button" id="deleteCvBtn" class="btn btn-danger btn-sm hidden"><i data-lucide="trash-2" class="icon"></i> Remove</button>
+        </div>
+        <small style="color:var(--mute)">PDF, DOC or DOCX, up to 30 MB.</small>
+      </div>
+    </section>
+
+    <section id="tab-applications" class="hidden"><div id="applicationsList"><div class="sk sk-row"><i></i><b></b><b></b></div><div class="sk sk-row"><i></i><b></b><b></b></div><div class="sk sk-row"><i></i><b></b><b></b></div></div></section>
+    <section id="tab-alerts" class="hidden"><div id="alertsBox"><div class="sk sk-row"><i></i><b></b><b></b></div><div class="sk sk-row"><i></i><b></b><b></b></div></div></section>
+    <section id="tab-subscription" class="hidden"><div id="subBox"><div class="sk sk-row"><i></i><b></b><b></b></div><div class="sk sk-row"><i></i><b></b><b></b></div></div></section>
+    <section id="tab-affiliate" class="hidden"><div id="affBox"><div class="sk sk-row"><i></i><b></b><b></b></div><div class="sk sk-row"><i></i><b></b><b></b></div></div></section>
+
+    <section id="tab-settings" class="hidden">
+      <form id="pwForm" class="pcard">
+        <h2>Change password</h2>
+        <div class="form-group"><label for="newPw">New password</label><input id="newPw" type="password" minlength="6" required autocomplete="new-password" /></div>
+        <div class="form-group"><label for="newPw2">Confirm new password</label><input id="newPw2" type="password" minlength="6" required autocomplete="new-password" /></div>
+        <button type="submit" class="btn btn-primary" id="pwBtn">Update password</button>
+      </form>
+      <div class="pcard"><h2>Your data</h2><p style="color:var(--ink-2);font-size:.92rem;margin-bottom:1rem">Download a copy of your profile and applications as a JSON file.</p><button class="btn btn-ghost" id="exportBtn"><i data-lucide="download" class="icon"></i> Download my data</button></div>
+      <div class="pcard"><h2>Session</h2><button class="btn btn-ghost" id="logoutBtn2"><i data-lucide="log-out" class="icon"></i> Sign out</button></div>
+    <div class="pcard" style="border-color:#fecaca"><h2 style="color:var(--red)">Delete account</h2><p style="color:var(--ink-2);font-size:.92rem;margin-bottom:1rem">Permanently delete your account, profile, CV and applications. This cannot be undone.</p><button class="btn btn-danger" id="deleteAcctBtn"><i data-lucide="trash-2" class="icon"></i> Delete my account</button></div>
+    </section>
+    </div>
+    </div>
     </section>
   </main>
+
+  <div id="avatarModal" class="modal-overlay hidden" role="dialog" aria-modal="true"><div class="modal sheet">
+    <button class="close-btn" id="avClose" aria-label="Close"><i data-lucide="x" class="icon"></i></button>
+    <h2>Profile photo</h2><p class="sub">Upload your own or pick an avatar.</p>
+    <label class="btn btn-primary" for="avFile" style="width:100%"><i data-lucide="camera" class="icon"></i> Upload a photo</label>
+    <input type="file" id="avFile" accept="image/png,image/jpeg,image/webp" class="hidden" />
+    <small style="color:var(--mute);display:block;margin-top:.4rem">PNG, JPG or WebP, up to 2 MB.</small>
+    <div class="av-grid" id="avGrid"></div>
+  </div></div>
+
+  <div id="confirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true"><div class="modal sheet">
+    <h2>Remove your CV?</h2><p class="sub">You will need to upload a CV again before applying.</p>
+    <button class="btn btn-danger" id="confirmYes" style="width:100%">Remove CV</button>
+    <button class="btn btn-ghost" id="confirmNo">Cancel</button>
+  </div></div>
+
+  <div id="deleteModal" class="modal-overlay hidden" role="dialog" aria-modal="true"><div class="modal sheet">
+    <h2>Delete your account?</h2><p class="sub">This permanently removes your profile, CV and applications. Type <b>DELETE</b> to confirm.</p>
+    <div id="delMsg" class="message hidden"></div>
+    <div class="form-group"><input id="delConfirm" autocomplete="off" placeholder="DELETE" /></div>
+    <button class="btn btn-danger" id="delGo" style="width:100%" disabled>Delete permanently</button>
+    <button class="btn btn-ghost" id="delNo">Cancel</button>
+  </div></div>
+
+  <div id="wdModal" class="modal-overlay hidden" role="dialog" aria-modal="true"><div class="modal sheet">
+    <h2>Withdraw application?</h2><p class="sub">The team will see it as withdrawn. You will not be able to apply to this listing again.</p>
+    <button class="btn btn-danger" id="wdYes" style="width:100%">Withdraw</button>
+    <button class="btn btn-ghost" id="wdNo">Keep my application</button>
+  </div></div>
+
 
   <div id="onboardModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="obTitle"><div class="modal sheet" id="obBody"></div></div>
 
@@ -89,7 +195,7 @@
       <button class="close-btn" id="applyClose" aria-label="Close"><i data-lucide="x" class="icon"></i></button>
       <h2 id="applyTitle">Apply</h2>
       <p class="sub" id="applyCompany"></p>
-      <div id="applyWarn" class="warn hidden">Add your CV to your <a href="/student/student-profile.html" style="text-decoration:underline">profile</a> before applying.</div>
+      <div id="applyWarn" class="warn hidden">Add your CV to your <a href="/student/student-dashboard.html#me" style="text-decoration:underline">profile</a> before applying.</div>
       <div id="applyMsg" class="message hidden"></div>
       <form id="applyForm"><div id="applyFields"></div><button type="submit" class="btn btn-submit" id="applySubmit">Submit application</button></form>
       <button class="btn btn-ghost" id="applyCancel" type="button">Cancel</button>
@@ -126,6 +232,7 @@
     </div>
   </div>
 
+  <script src="/student/student-states.js"></script>
   <script src="/student/student-pay-config.js"></script>
   <script src="/student/student-pay.js"></script>
   <div id="alertModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
@@ -137,6 +244,7 @@
   <script src="/student/student-onboarding.js"></script>
   <script src="/student/student-dashboard.js"></script>
   <script src="/student/student-messages.js"></script>
+  <script src="/student/student-profile.js"></script>
   <script src="/student/student-tabs.js"></script>
   <script src="/student/student-network.js"></script>
   <script src="/student/student-nav.js"></script>

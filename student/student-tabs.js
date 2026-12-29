@@ -1,13 +1,14 @@
 // Opportunities, Saved, Search and Messages are views of one page. The feed stays loaded and keeps its place.
 // The phone's back button closes an open job first, then returns to the feed.
 (() => {
-  const VIEWS = ["home", "saved", "search", "messages"], MODALS = ["jobModal", "applyModal", "reportModal", "payModal", "alertModal"];
-  const fromHash = () => (VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home");
+  const VIEWS = ["home", "saved", "search", "messages", "profile"], SUBS = ["me", "profile", "applications", "alerts", "subscription", "affiliate", "settings"];
+  const MODALS = ["jobModal", "applyModal", "reportModal", "payModal", "alertModal", "avatarModal", "confirmModal", "deleteModal", "wdModal"];
+  const viewOf = (h) => (SUBS.includes(h) ? "profile" : VIEWS.includes(h) ? h : "home");
+  const fromHash = () => viewOf(location.hash.slice(1));
   const scroll = {}; let ready = false, seq = 0, timer;
   history.scrollRestoration = "manual"; state.view = "home"; state.found = []; state.savedItems = null;
 
-  const empty = (icon, text) => `<div class="empty"><i data-lucide="${icon}" class="icon"></i><p>${text}</p></div>`;
-  const skel = '<div class="skel"></div><div class="skel"></div>';
+  const empty = emptyBox, skel = skeleton("card", 2);
   function paintSaved() {
     if (!state.savedItems) return;
     const list = state.savedItems.filter((o) => state.saved.has(o.id));
@@ -17,7 +18,7 @@
     if (!ready) return;
     if (!state.savedItems) $("savedFeed").innerHTML = skel;
     const { data, error } = await sb.from("opportunities").select("*").in("id", state.saved.size ? [...state.saved] : [NONE]).order("created_at", { ascending: false });
-    if (error) { if (!state.savedItems) $("savedFeed").innerHTML = empty("wifi-off", "Could not load. Try again."); return; }
+    if (error) { if (!state.savedItems) $("savedFeed").innerHTML = empty("wifi-off", "Could not load. Try again."); icons(); return; }
     state.savedItems = data || []; paintSaved(); icons();
   }
 
@@ -55,20 +56,27 @@
     if (changed) window.scrollTo(0, scroll[view] || 0);
     if (view === "saved") loadSaved();
     if (view === "search") paintSearch();
+    if (view === "profile" && ready) NiaProfile.show();
     if (view === "messages" && ready) NiaMessages.load();
   }
-  function go(view) {
-    if (view === state.view) return window.scrollTo({ top: 0, behavior: "smooth" });
-    if (view === "home" && history.state?.tab) return history.back();
-    history[history.state?.tab ? "replaceState" : "pushState"]({ tab: true }, "", location.pathname + (view === "home" ? "" : "#" + view));
+  function go(target) {
+    const view = viewOf(target), hash = view === "home" ? "" : target === "profile" && state.view !== "profile" ? "me" : target;
+    const sub = view === "profile" && state.view === "profile" && hash !== "me", d = history.state?.d || 0;
+    if (view === state.view && (view !== "profile" || hash === location.hash.slice(1))) return window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if ((view === "home" && d) || (hash === "me" && history.state?.sub)) return history.go(view === "home" ? -d : -1);
+    const push = !d || sub;
+    history[push ? "pushState" : "replaceState"]({ tab: true, sub, d: push ? d + 1 : d }, "", location.pathname + (hash ? "#" + hash : ""));
     show(view);
     if (view === "search") $("searchInput").focus();
   }
-  window.NiaTabs = { sync: () => { paintSaved(); if (state.view === "search") paintSearch(); }, search: () => { go("search"); runSearch(); } };
+  window.NiaTabs = { go, sync: () => { paintSaved(); if (state.view === "search") paintSearch(); }, search: () => { go("search"); runSearch(); } };
 
   document.addEventListener("click", (e) => {
     const a = e.target.closest("a[href]");
-    if (a && a.pathname === location.pathname && !e.ctrlKey && !e.metaKey) { e.preventDefault(); go(VIEWS.includes(a.hash.slice(1)) ? a.hash.slice(1) : "home"); }
+    if (a && a.pathname === location.pathname && !e.ctrlKey && !e.metaKey) { e.preventDefault(); const to = a.hash.slice(1) || "home";
+      // A link inside an open job or pop-up closes it first, then moves.
+      if (anyOpen()) { window.addEventListener("popstate", () => go(to), { once: true }); closeAll(); } else go(to);
+    }
   });
   $("searchToggle").onclick = () => go("search");
   ["searchInput", "locationFilterInput"].forEach((id) => {

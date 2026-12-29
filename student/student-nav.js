@@ -7,7 +7,7 @@
     ["saved", "/student/student-dashboard.html#saved", "bookmark", "Saved"],
     ["search", "/student/student-dashboard.html#search", "search", "Search"],
     ["messages", "/student/student-dashboard.html#messages", "message-square", "Messages"],
-    ["profile", "/student/student-profile.html", null, "Profile"],
+    ["profile", "/student/student-dashboard.html#me", null, "Profile"],
   ];
   const nav = document.createElement("nav");
   nav.className = "bn"; nav.setAttribute("aria-label", "Main");
