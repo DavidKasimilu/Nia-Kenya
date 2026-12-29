@@ -129,7 +129,7 @@
       const text = el.textContent, end = Number(text.replace(/\D/g, "")), from = performance.now();
       if (!end) return;
       const tick = (now) => {
-        const k = Math.max(0, Math.min(1, (now - from) / 700));
+        const k = Math.max(0, Math.min(1, (now - from) / 1600));
         el.textContent = k < 1 ? "KES " + Math.round(end * (1 - (1 - k) ** 3)).toLocaleString("en-KE") : text;
         if (k < 1) requestAnimationFrame(tick);
       };
@@ -139,11 +139,11 @@
       // parts that arrive together follow one another
       entries.filter((e) => e.isIntersecting).forEach(({ target }, n) => {
         ro.unobserve(target);
-        target.style.setProperty("--d", (target.id === "prices" ? 0 : n * 0.18) + "s");
+        target.style.setProperty("--d", (target.id === "prices" ? 0 : n * 0.35) + "s");
         target.classList.add("in");
         if (target.id === "prices") target.querySelectorAll("b").forEach(countUp);
       });
-    }, { threshold: 0.35 });
+    }, { rootMargin: "0px 0px -28% 0px" }); // start once the part is well inside the screen
     document.querySelectorAll("#verify .card .icon > *").forEach((p) => p.setAttribute("pathLength", "1"));
     document.querySelectorAll("#verify .card, #prices, #about .sec-head, #about .card").forEach((el) => { el.classList.add("rv"); ro.observe(el); });
   }
