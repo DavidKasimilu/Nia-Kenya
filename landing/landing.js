@@ -84,12 +84,25 @@
   addEventListener("resize", onScroll);
   onScroll();
 
-  // App section: the phone slides aside, a line draws out and the install tile appears.
+  // App section: scrolling down slides the phone aside and reveals the install tile; scrolling back up reverses it.
   const stage = $("stage");
-  if (!calm.matches && "IntersectionObserver" in window) {
-    stage.classList.add("wait");
-    const so = new IntersectionObserver(([en]) => { if (en.isIntersecting) { so.disconnect(); setTimeout(() => stage.classList.remove("wait"), 350); } }, { threshold: 0.4 });
-    so.observe(stage);
+  if (!calm.matches) {
+    let lastY = scrollY, timer = 0;
+    const show = (on) => {
+      if (!on) { clearTimeout(timer); timer = 0; stage.classList.add("wait"); }
+      else if (!timer && stage.classList.contains("wait")) timer = setTimeout(() => { timer = 0; stage.classList.remove("wait"); }, 250);
+    };
+    const check = () => {
+      const moved = scrollY - lastY, top = stage.getBoundingClientRect().top;
+      if (Math.abs(moved) < 8) return; // ignore tiny jitters
+      lastY = scrollY;
+      if (moved > 0 && top < innerHeight * 0.55) show(true);
+      else if (moved < 0 && top > innerHeight * 0.2) show(false);
+    };
+    // Start hidden, unless the page opened already past this section.
+    if (stage.getBoundingClientRect().bottom > 0) stage.classList.add("wait");
+    if (stage.getBoundingClientRect().top < innerHeight * 0.55) show(true);
+    addEventListener("scroll", check, { passive: true });
   }
   $("installTile").addEventListener("click", () => {
     if (window.niaCanInstall && niaCanInstall()) return; // the browser's own install prompt opens

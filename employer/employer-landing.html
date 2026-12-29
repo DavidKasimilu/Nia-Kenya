@@ -15,26 +15,54 @@
 <script src="/shared/shared-config.js"></script>
 <script src="/shared/shared-pilot.js"></script>
 </head>
-<body>
+<body class="home emp">
   <header class="nav"><div class="container nav-in">
     <a href="/index.html" class="brand" aria-label="Nia home"><img src="/assets/images/logo1-tight.png" alt="Nia" width="40" height="40" /></a>
-    <div class="nav-cta"><a class="btn btn-ghost" href="/index.html">For students</a><a class="btn btn-primary" href="/index.html?next=employer">Get started</a></div>
+    <nav class="nav-links" id="navLinks" aria-label="Main">
+      <a href="#features">What you get</a>
+      <a href="#how">How it works</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#faq">FAQ</a>
+      <a href="/index.html">For students</a>
+      <a href="/index.html?next=employer&amp;auth=signin" class="nav-signin">Sign in</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="btn btn-ghost nav-signin-btn" href="/index.html?next=employer&amp;auth=signin">Sign in</a>
+      <a class="btn btn-primary" href="/index.html?next=employer">Get started</a>
+      <button type="button" class="menu-btn" id="menuBtn" aria-label="Menu" aria-controls="navLinks" aria-expanded="false"><i data-lucide="menu" class="icon"></i></button>
+    </div>
   </div></header>
   <main id="top">
-    <div class="container hero">
-      <div>
-        <h1>Hire early-career talent <em>from one place.</em></h1>
-        <p class="lead"><span class="pilot-hide">Post jobs, internships and attachments, and manage every applicant through to a decision.</span><span class="pilot-only">Post jobs, internships and attachments. During the Nia pilot, students apply directly with your organisation.</span></p>
-        <div class="paths">
-          <a class="btn btn-green btn-lg" href="/index.html?next=employer">Apply as an employer</a>
-          <a class="btn btn-ghost btn-lg" href="/index.html?next=employer&amp;auth=signin">Sign in</a>
+    <div class="hx">
+      <div class="hx-panel" id="heroPanel">
+        <div class="hx-main">
+          <div class="container hx-in">
+            <div class="hx-copy">
+              <h1>Hire <span style="white-space:nowrap">early-career</span> talent <em>from one place.</em></h1>
+              <p class="lead"><span class="pilot-hide">Post jobs, internships and attachments, and manage every applicant through to a decision.</span><span class="pilot-only">Post jobs, internships and attachments. During the Nia pilot, students apply directly with your organisation.</span></p>
+              <div class="hx-cta">
+                <a class="btn btn-green btn-lg" href="/index.html?next=employer">Apply as an employer</a>
+                <a class="btn btn-ghost btn-lg" href="#dashboard">See the dashboard</a>
+              </div>
+            </div>
+          </div>
+          <img class="hx-art" src="/assets/images/hero-employer.webp" alt="A smiling professional in a grey blazer holding a clipboard" width="900" height="1125" />
         </div>
-        <div class="checks"><span><i data-lucide="check" class="icon"></i> Free to post</span><span><i data-lucide="check" class="icon"></i> Approved employers only</span><span><i data-lucide="check" class="icon"></i> CVs open in the browser</span></div>
+        <div class="hx-strip"><div class="container checks">
+          <span><i data-lucide="check" class="icon"></i> Free to post</span>
+          <span><i data-lucide="check" class="icon"></i> Approved employers only</span>
+          <span class="pilot-hide"><i data-lucide="check" class="icon"></i> CVs open in the browser</span>
+          <span class="pilot-only"><i data-lucide="check" class="icon"></i> Every listing reviewed</span>
+        </div></div>
       </div>
-      <figure class="shot"><img src="/assets/images/landing-employer-screen.png" alt="The Nia employer dashboard with sample data" width="1200" height="800" /><figcaption>The employer dashboard, with sample data.</figcaption></figure>
     </div>
 
-    <section class="alt"><div class="container">
+    <section id="dashboard"><div class="container">
+      <div class="sec-head"><h2>Your hiring, on one screen</h2></div>
+      <figure class="shot"><img src="/assets/images/landing-employer-screen.png" alt="The Nia employer dashboard with sample data" width="1400" height="933" loading="lazy" /><figcaption>The employer dashboard, with sample data.</figcaption></figure>
+    </div></section>
+
+    <section class="alt" id="features"><div class="container">
       <div class="sec-head"><h2>What you get</h2></div>
       <div class="grid3">
         <div class="card"><i data-lucide="briefcase" class="icon"></i><h3>Listings you control</h3><p>Save drafts, preview, copy, close and reopen. State pay, duration and work mode.</p></div>
@@ -46,7 +74,7 @@
       </div>
     </div></section>
 
-    <section><div class="container">
+    <section id="how"><div class="container">
       <div class="sec-head"><h2><span class="pilot-hide">Three steps to your first applicants</span><span class="pilot-only">Three steps to reach students</span></h2></div>
       <ol class="steps">
         <li><span class="step-n">1</span><h3>Apply</h3><p>Create an account and tell us about your organisation.</p></li>
@@ -64,7 +92,7 @@
       </div>
     </div></section>
 
-    <section><div class="container">
+    <section id="faq"><div class="container">
       <div class="sec-head"><h2>Employer questions</h2></div>
       <div class="faq">
         <details><summary>Who can post? <i data-lucide="plus" class="icon"></i></summary><p>Organisations the Nia team has reviewed and approved.</p></details>
@@ -78,6 +106,24 @@
   </main>
   <footer><div class="container foot"><span>&copy; <span id="yr">2026</span> Nia Kenya</span><nav aria-label="Footer"><a href="/legal/legal-privacy.html">Privacy</a><a href="/legal/legal-terms.html">Terms</a><a href="/legal/legal-contact.html">Contact</a></nav></div></footer>
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
-  <script>if (window.lucide) lucide.createIcons(); document.getElementById("yr").textContent = new Date().getFullYear();</script>
+  <script>
+    (() => {
+      if (window.lucide) lucide.createIcons();
+      document.getElementById("yr").textContent = new Date().getFullYear();
+      const nav = document.querySelector(".nav"), panel = document.getElementById("heroPanel"), links = document.getElementById("navLinks"), btn = document.getElementById("menuBtn");
+      const menu = (open) => { links.classList.toggle("open", open); btn.setAttribute("aria-expanded", open); };
+      btn.addEventListener("click", () => menu(!links.classList.contains("open")));
+      links.addEventListener("click", () => menu(false));
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") menu(false); });
+      // Same scroll effect as the home page: the hero pulls in and the header becomes a floating bar.
+      const calm = matchMedia("(prefers-reduced-motion: reduce)");
+      const onScroll = () => {
+        nav.classList.toggle("solid", scrollY > 24);
+        panel.style.setProperty("--p", calm.matches ? 0 : Math.min(1, scrollY / 220).toFixed(3));
+      };
+      addEventListener("scroll", onScroll, { passive: true });
+      onScroll();
+    })();
+  </script>
 </body>
 </html>
