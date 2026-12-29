@@ -151,7 +151,8 @@ function messageApplicants(x, n) {
   $("mx").onclick = closeModal;
   $("mGo").onclick = async () => { const t = $("mT").value.trim(), fail = (s) => { const m = $("fm"); m.className = "message error"; m.textContent = s; }; if (!t) return fail("Add a title."); const r = await sb.rpc("send_opportunity_message", { p_opp: x.id, p_title: t, p_body: $("mB").value.trim() || null }); if (r.error) return fail(r.error.message); await log("message.send", "opportunity", x.id, { title: x.title, recipients: r.data }); closeModal(); toast("Sent to " + r.data + " applicant(s)."); };
 }
-function oppForm(o = {}) {
+async function oppForm(o = {}) {
+  await NiaMedia.ready(sb);
   const req = new Set(o.required_fields || []);
   openModal(`<button class="close-btn" id="x"><i data-lucide="x" class="icon"></i></button><h2>${o.id ? "Edit listing" : "New listing"}</h2><p class="sub">Fill in the details students will see.</p><div id="fm" class="message hidden"></div>
   <form id="of"><div class="form-group"><label>Title</label><input name="title" required value="${esc(o.title)}"></div>
@@ -161,6 +162,7 @@ function oppForm(o = {}) {
   ${DB.extra ? `<div class="two"><div class="form-group"><label for="oW">Work mode</label><select id="oW" name="work_mode"><option value="">Not stated</option>${["On site", "Hybrid", "Remote"].map((t) => `<option ${o.work_mode === t ? "selected" : ""}>${t}</option>`).join("")}</select></div><div class="form-group"><label for="oP">Pay or stipend (optional)</label><input id="oP" name="pay" maxlength="80" placeholder="e.g. KES 15,000 a month, or Unpaid" value="${esc(o.pay)}"></div></div><div class="form-group"><label for="oD">Duration (optional)</label><input id="oD" name="duration" maxlength="60" placeholder="e.g. 3 months, or Permanent" value="${esc(o.duration)}"></div>` : ""}
   <div class="form-group"><label>Application deadline (optional)</label><input type="date" name="deadline" value="${o.deadline ? new Date(o.deadline).toLocaleDateString("en-CA") : ""}"></div>
   <div class="form-group"><label>Logo or icon (optional)</label>${o.logo_url ? `<div style="display:flex;align-items:center;gap:.7rem;margin-bottom:.4rem"><img src="${esc(o.logo_url)}" alt="" style="width:44px;height:44px;object-fit:contain;border:1px solid var(--line);border-radius:10px"><label style="font-weight:500;font-size:.88rem"><input type="checkbox" name="rmlogo"> Remove logo</label></div>` : ""}<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"><small style="color:var(--mute)">PNG, JPG or WebP, up to 1 MB. If empty, a default icon for the listing type is shown.</small></div>
+  ${NiaMedia.field(o)}
   <div class="form-group"><label>Source link (where you verified it; students apply here during the pilot)</label><input type="url" name="source_url" placeholder="https:// or mailto:" value="${esc(o.source_url)}"></div>
   <div class="form-group"><label style="font-weight:500"><input type="checkbox" name="verified" ${o.verified_at ? "checked" : ""}> I checked this listing against the source</label></div>
   <div class="form-group"><label>Description</label><textarea name="description" rows="5" required>${esc(o.description)}</textarea></div>
@@ -181,6 +183,8 @@ function oppForm(o = {}) {
       if (up.error) return bad("Logo upload failed: " + up.error.message);
       row.logo_url = sb.storage.from("listing-logos").getPublicUrl(path).data.publicUrl;
     } else if (f.get("rmlogo")) row.logo_url = null; else if (!o.id && o.logo_url) row.logo_url = o.logo_url;
+    const md = await NiaMedia.save(sb, f); if (md.error) return bad(md.error);
+    if ("media" in md) row.media = md.media; else if (!o.id && o.media) row.media = o.media;
     const q = o.id ? sb.from("opportunities").update(row).eq("id", o.id).select("id").single() : sb.from("opportunities").insert([row]).select("id").single();
     const { data, error } = await q; $("sv").disabled = false;
     if (error) { const m = $("fm"); m.className = "message error"; m.textContent = error.message; return; }

@@ -172,7 +172,7 @@ async function clearReviews(ids) { if (DB.reviews) await sb.from("listing_review
 function listingCard(o) {
   const logo = /^https?:\/\//i.test(o.logo_url || "") ? `<img src="${esc(o.logo_url)}" alt="">` : `<span>${esc((o.company || "?")[0])}</span>`;
   const src = /^https?:\/\//i.test(o.source_url || "") ? o.source_url : "";
-  return `<div class="preview"><div class="pv-top">${logo}<div><h3>${esc(o.title)}</h3><p>${esc(o.company)}</p></div></div><p class="pv-meta">${esc(o.location)} · ${esc(o.type)} · ${o.deadline ? "closes " + dt(o.deadline) : "no closing date"}</p><p class="pv-body">${esc(o.description)}</p></div>
+  return `<div class="preview"><div class="pv-top">${logo}<div><h3>${esc(o.title)}</h3><p>${esc(o.company)}</p></div></div><p class="pv-meta">${esc(o.location)} · ${esc(o.type)} · ${o.deadline ? "closes " + dt(o.deadline) : "no closing date"}</p><p class="pv-body">${esc(o.description)}</p>${NiaMedia.show(o.media)}</div>
   <dl class="dl">${DB.extra ? `<dt>Work mode</dt><dd>${esc(o.work_mode || "Not stated")}</dd><dt>Pay or stipend</dt><dd>${esc(o.pay || "Not stated")}</dd><dt>Duration</dt><dd>${esc(o.duration || "Not stated")}</dd>` : ""}<dt>Asks applicants for</dt><dd>${esc((o.required_fields || []).map((k) => fields.find((f) => f.key === k)?.label || k).join(", ") || "Nothing extra")}</dd><dt>Source</dt><dd>${src ? `<a class="lnk" href="${esc(src)}" target="_blank" rel="noopener noreferrer">Open source link</a>` : "None given"}</dd></dl>`;
 }
 function previewListing(o, E) {

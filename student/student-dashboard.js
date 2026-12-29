@@ -137,14 +137,23 @@ function render() {
   icons();
 }
 
+// The pictures on a post. A PDF shows its first page.
+function mediaHtml(o) {
+  const list = Array.isArray(o.media) ? o.media.filter((m) => /^https:\/\//i.test(m?.url || "")).slice(0, 2) : [];
+  return list.length ? `<div class="media n${list.length}">${list.map((m) => `<figure${m.pdf ? ' class="doc"' : ""}><img src="${esc(m.url)}" alt="${m.pdf ? "First page of the advert" : ""}" loading="lazy" decoding="async">${m.pdf ? `<figcaption>PDF${m.pages ? ` · ${Number(m.pages)} ${m.pages > 1 ? "pages" : "page"}` : ""}</figcaption>` : ""}</figure>`).join("")}</div>` : "";
+}
+
 function card(o) {
   const done = state.applied.has(o.id), open = isOpen(o), sv = state.saved.has(o.id), soon = closingLabel(o);
-  const bit = (icon, text) => (text ? `<span title="${esc(text)}"><i data-lucide="${icon}" class="icon"></i><em>${esc(text)}</em></span>` : "");
-  const mark = (show, icon, label, cls = "") => (show ? `<span class="mark ${cls}" role="img" aria-label="${label}" title="${label}"><i data-lucide="${icon}" class="icon"></i></span>` : "");
-  return `<article class="job" data-id="${esc(o.id)}"><div class="job-top">${coHtml(o)}<div class="jt"><h3><button type="button" class="job-link" data-view="${esc(o.id)}">${esc(o.title)}</button></h3>
-    <div class="company"><span>${esc(o.company)}</span>${state.since && new Date(o.created_at) > new Date(state.since) ? `<span class="fresh">New</span>` : ""}${mark(o.verified_at, "badge-check", "Verified")}${mark(done, "check-circle-2", "Applied")}${mark(open && soon, "clock", soon, "soon")}${!open ? `<span class="badge gray">Closed</span>` : ""}${o.featured ? `<span class="badge gray">Featured</span>` : ""}<small>${ago(o.created_at)}</small></div></div>
-    <button type="button" class="tool ib${sv ? " on" : ""}${state.popped === o.id ? " pop" : ""}" data-save="${esc(o.id)}" data-label="${sv ? "Saved" : "Save"}" aria-label="${sv ? "Remove from saved" : "Save listing"}"><i data-lucide="bookmark" class="icon"></i></button></div>
-    <div class="meta one">${bit("map-pin", o.location)}${bit("monitor", o.work_mode)}${bit("banknote", o.pay)}</div></article>`;
+  const fresh = state.since && new Date(o.created_at) > new Date(state.since);
+  const act = done ? `<span class="post-state"><i data-lucide="check" class="icon"></i> Applied</span>` : open ? `<button type="button" class="post-apply" data-apply="${esc(o.id)}">Apply</button>` : `<span class="post-state">Closed</span>`;
+  return `<article class="job post" data-id="${esc(o.id)}"><div class="post-by">${coHtml(o)}<div class="grow"><b><span>${esc(o.company)}</span>${o.verified_at ? `<span class="mark" role="img" aria-label="Verified" title="Verified"><i data-lucide="badge-check" class="icon"></i></span>` : ""}</b><small>${ago(o.created_at)}${o.featured ? " · Featured" : ""}</small></div>${fresh ? `<span class="fresh">New</span>` : ""}</div>
+    <div class="post-text"><h3><button type="button" class="job-link" data-view="${esc(o.id)}">${esc(o.title)}</button></h3>
+    <p class="post-meta">${[o.location, o.work_mode, o.pay].filter(Boolean).map(esc).join(" · ")}</p>
+    ${o.description ? `<p class="post-desc">${esc(o.description.slice(0, 220))}</p><span class="post-more">…more</span>` : ""}
+    ${open && soon ? `<p class="post-soon"><i data-lucide="clock" class="icon"></i> ${esc(soon)}</p>` : ""}</div>
+    ${mediaHtml(o)}
+    <div class="post-acts"><button type="button" class="post-btn${state.popped === o.id ? " pop" : ""}" data-save="${esc(o.id)}" aria-pressed="${sv}"><i data-lucide="bookmark" class="icon"></i> ${sv ? "Saved" : "Save"}</button><button type="button" class="post-btn" data-share="${esc(o.id)}"><i data-lucide="share-2" class="icon"></i> Share</button>${act}</div></article>`;
 }
 
 function jobHtml(o, titleId) {
@@ -154,6 +163,7 @@ function jobHtml(o, titleId) {
     <div class="job-top">${coHtml(o)}<div class="jt"><h2 id="${titleId}">${esc(o.title)}</h2><div class="company">${esc(o.company)}</div></div></div>
     <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
     ${o.verified_at ? `<p class="job-ver"><span class="badge"><i data-lucide="badge-check" class="icon"></i> Verified ${day(o.verified_at, true)}</span>${/^https?:\/\//i.test(o.source_url || "") ? ` <a href="${esc(o.source_url)}" target="_blank" rel="noopener noreferrer">View source</a>` : ""}</p>` : ""}
+    ${mediaHtml(o)}${o.media?.[0]?.pdf && /^https:\/\//i.test(o.media[0].pdf) ? `<p><a class="pdf-link" href="${esc(o.media[0].pdf)}" target="_blank" rel="noopener noreferrer">Open the PDF</a></p>` : ""}
     <h3>About this opportunity</h3><p class="job-desc">${esc(o.description)}</p>
     ${asks.length ? `<h3>You will be asked for</h3><ul class="job-asks">${asks.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
     <div data-emp></div>
@@ -351,11 +361,14 @@ function renderAlertForm(pre) {
 
 
 document.addEventListener("click", (e) => {
+  const apply = e.target.closest(".post [data-apply]");
+  if (apply) { e.stopPropagation(); return openApply(find(apply.dataset.apply)?.id); }
   const b = e.target.closest("[data-share]"); if (!b) return;
+  e.stopPropagation();
   const o = find(b.dataset.share); if (!o) return;
   const link = new URL("/listing/listing.html?id=" + encodeURIComponent(o.id), location.href).href;
   window.open("https://wa.me/?text=" + encodeURIComponent(`${o.title} at ${o.company}\n${link}`), "_blank", "noopener");
-});
+}, true);
 
 // Records one visit per student per day, for the admin traction figures.
 if (sb) sb.auth.getSession().then(({ data }) => data.session && sb.rpc("touch_activity").then(() => {}));
