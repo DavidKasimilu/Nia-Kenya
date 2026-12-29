@@ -100,7 +100,7 @@ async function opportunities() {
   async function remove(x) {
     if (!(await confirmBox("Delete listing for good?", `"${x.title}" and all its applications will be removed. This cannot be undone.`, "Delete"))) return;
     await dropLogos([x], data.filter((y) => y.id !== x.id));
-    const { error } = await sb.from("opportunities").delete().eq("id", x.id); if (error) return toast(error.message);
+    const { error } = await sb.from("opportunities").delete().eq("id", x.id); if (error) return toast(error.message); NiaMedia.cleanup(sb, x.media);
     await log("opportunity.delete", "opportunity", x.id, { title: x.title }); toast("Deleted."); route();
   }
   function menu(btn, x) {
@@ -132,6 +132,7 @@ async function opportunities() {
         if (!(await confirmBox("Delete " + ids.length + " listing(s) for good?", "Their applications will be removed too. This cannot be undone.", "Delete"))) return;
         await dropLogos(data.filter((x) => sel.has(x.id)), data.filter((x) => !sel.has(x.id)));
         const { error } = await sb.from("opportunities").delete().in("id", ids); if (error) return toast(error.message);
+        data.filter((x) => sel.has(x.id)).forEach((x) => NiaMedia.cleanup(sb, x.media));
         await log("opportunity.bulk_delete", "opportunity", "", { count: ids.length }); toast("Deleted."); return route();
       }
       const patch = { published: { status: "published" }, closed: { status: "closed" }, archive: { status: "closed", archived_at: new Date().toISOString() }, restore: { archived_at: null } }[d.bulk];
@@ -187,7 +188,8 @@ async function oppForm(o = {}) {
     if ("media" in md) row.media = md.media; else if (!o.id && o.media) row.media = o.media;
     const q = o.id ? sb.from("opportunities").update(row).eq("id", o.id).select("id").single() : sb.from("opportunities").insert([row]).select("id").single();
     const { data, error } = await q; $("sv").disabled = false;
-    if (error) { const m = $("fm"); m.className = "message error"; m.textContent = error.message; return; }
+    if (error) { if (md.media) NiaMedia.cleanup(sb, md.media, o.media); const m = $("fm"); m.className = "message error"; m.textContent = error.message; return; }
+    if (o.id && "media" in row) NiaMedia.cleanup(sb, o.media, row.media);
     const oldLogo = o.id ? logoPath(o.logo_url) : null;
     if (oldLogo && (row.logo_url === null || (row.logo_url && row.logo_url !== o.logo_url))) { const { count } = await sb.from("opportunities").select("id", { count: "exact", head: true }).eq("logo_url", o.logo_url).neq("id", data.id); if (!count) await sb.storage.from("listing-logos").remove([oldLogo]); }
     if (row.status === "published") await clearReviews([data.id]);

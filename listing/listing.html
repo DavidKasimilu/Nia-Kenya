@@ -21,6 +21,7 @@
   <div id="body" class="hidden">
     <p class="lst-ver" id="v"></p>
     <dl class="lst-facts" id="facts"></dl>
+    <div id="media" class="lst-media"></div>
     <h2>About the role</h2>
     <div id="d"></div>
     <div class="lst-actions">
@@ -57,13 +58,18 @@
     if (!v) return; const box = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
     dt.textContent = k; dd.textContent = v; box.append(dt, dd); $("facts").append(box);
   });
+  (Array.isArray(o.media) ? o.media : []).filter((m) => /^https:\/\//i.test(m?.url || "")).slice(0, 2).forEach((m) => {
+    const a = document.createElement("a"), img = document.createElement("img"), pdf = /^https:\/\//i.test(m.pdf || "");
+    a.href = pdf ? m.pdf : m.url; a.target = "_blank"; a.rel = "noopener noreferrer"; img.src = m.url; img.alt = pdf ? "First page of the PDF. Opens the full file." : "Listing image";
+    a.append(img); if (pdf) a.append(Object.assign(document.createElement("span"), { textContent: "Open the PDF" })); $("media").append(a);
+  });
   if (o.verified_at) {
     const b = document.createElement("span"); b.className = "badge"; b.textContent = "✓ Verified by Nia on " + day(o.verified_at); $("v").append(b);
-    await window.NiaPilot?.ready;
-    if (window.NiaPilot?.on) $("apply").textContent = "View on Nia";
-    if (window.NiaPilot?.on && NiaPilot.link(o)) { $("apply").href = o.source_url; $("apply").textContent = "Apply at the source"; }
     if (/^https?:\/\//i.test(o.source_url || "")) { const a = document.createElement("a"); a.href = o.source_url; a.textContent = "View source"; a.rel = "noopener noreferrer"; a.target = "_blank"; $("v").append(a); }
   }
+  await window.NiaPilot?.ready;
+  if (window.NiaPilot?.on) $("apply").textContent = "View on Nia";
+  if (window.NiaPilot?.on && NiaPilot.link(o)) { $("apply").href = o.source_url; $("apply").textContent = "Apply at the source"; }
   $("w").href = "https://wa.me/?text=" + encodeURIComponent(o.title + " at " + o.company + "\n" + location.href);
 })();
 </script>

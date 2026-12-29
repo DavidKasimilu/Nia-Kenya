@@ -12,9 +12,9 @@ body .bn a.on .bn-av,body .bn a.active .bn-av{border-color:var(--ink)}
 .mark,.steps-line li.done,.steps-line li.now{color:var(--ink)}
 .fresh{background:none;border:1px solid var(--line);border-radius:4px;color:var(--mute)}
 /* Continuous feed */
-.feed{gap:8px;background:var(--gap)}
+#view-home .feed,#view-saved .feed,#view-search .feed{gap:8px;background:var(--gap)}
 .feed>.empty,.feed>.sk{background-color:var(--paper)}
-.feed>.sk{border:0;border-radius:0}
+#view-home .feed>.sk{border:0;border-radius:0}
 body .job.post{display:flex;flex-direction:column;gap:.55rem;padding:.8rem 0 0;border:0;border-radius:0;background:var(--paper);box-shadow:none;cursor:pointer;min-width:0;content-visibility:auto;contain-intrinsic-size:auto 420px}
 body .job.post.sel{box-shadow:inset 3px 0 0 var(--ink)}
 .post-by{display:flex;gap:.65rem;align-items:center;padding:0 1rem}
@@ -39,8 +39,24 @@ body .job.post.sel{box-shadow:inset 3px 0 0 var(--ink)}
 .post-btn[aria-pressed=true]{color:var(--ink)}.post-btn[aria-pressed=true] .icon{fill:currentColor}
 .post-apply{margin-left:auto;min-height:44px;padding:0 1.4rem;border:0;border-radius:22px;background:var(--ink);color:var(--paper);font-weight:700;cursor:pointer}
 .post-state{margin-left:auto;display:inline-flex;gap:.3rem;align-items:center;min-height:44px;padding:0 .6rem;color:var(--mute);font-weight:600;font-size:.85rem}
-@media (max-width:999px){.feed{margin-inline:calc(50% - 50vw)}}
+@media (max-width:999px){#view-home .feed,#view-saved .feed,#view-search .feed{margin-inline:calc(50% - 50vw)}}
 :root{--gap:#ececee}
+/* Documents keep their own colours: logos sit on white, and the CV sheet is never darkened. */
+.job img:not(.media img),.job-top img,.lst-logo{background:#fff}
+/* Theme switch */
+.sw{margin-left:auto;flex:none;width:52px;height:30px;padding:3px;border-radius:999px;background:#d4d4d8;transition:background .3s}
+.knob{position:relative;display:block;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .35s cubic-bezier(.34,1.56,.64,1),width .2s}
+.knob svg{position:absolute;top:4px;left:4px;width:16px;height:16px;fill:none;stroke:#111113;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:opacity .25s,transform .4s}
+.knob .moon{opacity:0;transform:rotate(-90deg) scale(.4)}
+#themeSwitch:active .knob{width:28px}
+#themeSwitch[aria-checked=true] .sw{background:#52525b}
+#themeSwitch[aria-checked=true] .knob{transform:translateX(22px)}
+#themeSwitch[aria-checked=true]:active .knob{transform:translateX(18px)}
+#themeSwitch[aria-checked=true] .sun{opacity:0;transform:rotate(90deg) scale(.4)}
+#themeSwitch[aria-checked=true] .moon{opacity:1;transform:none}
+.theme-fade *{transition:background-color .3s,color .3s,border-color .3s!important}
+.theme-fade .knob,.theme-fade .knob svg{transition:transform .35s cubic-bezier(.34,1.56,.64,1),opacity .25s!important}
+@media (prefers-reduced-motion:reduce){.sw,.knob,.knob svg,.theme-fade *{transition:none!important}}
 @media screen and (prefers-color-scheme:dark){
 :where(input:not([type=checkbox],[type=radio],[type=file],[type=hidden],[type=range],[type=color]),select,textarea){background-color:var(--paper)}
 input[type=file]::file-selector-button{background-color:var(--paper)}

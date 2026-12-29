@@ -23,6 +23,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/demo/demo-mode.js"></script>
   <link rel="stylesheet" href="/shared/shared-ui.css" />
+<script src="/shared/shared-theme.js"></script>
 </head>
 <body data-page="home">
   <script src="/shared/shared-ui.js"></script>
@@ -94,6 +95,7 @@
           <a href="#subscription" data-tab="subscription"><span class="mi"><i data-lucide="badge-check" class="icon"></i></span><span>Subscription</span><i data-lucide="chevron-right" class="icon chev"></i></a>
           <a href="#affiliate" data-tab="affiliate"><span class="mi"><i data-lucide="handshake" class="icon"></i></span><span>Affiliate program</span><i data-lucide="chevron-right" class="icon chev"></i></a>
           <a href="/student/student-programs.html"><span class="mi"><i data-lucide="sparkles" class="icon"></i></span><span>Programs</span><i data-lucide="chevron-right" class="icon chev"></i></a>
+          <button type="button" id="themeSwitch" role="switch" aria-checked="false" aria-label="Dark theme"><span class="mi"><i data-lucide="sun-moon" class="icon"></i></span><span>Theme</span><span class="sw"><span class="knob"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg></span></span></button>
           <a href="#settings" data-tab="settings"><span class="mi"><i data-lucide="settings" class="icon"></i></span><span>Settings</span><i data-lucide="chevron-right" class="icon chev"></i></a>
           <button id="pInstall" data-install class="hidden"><span class="mi"><i data-lucide="download" class="icon"></i></span><span>Install app</span></button>
           <hr />

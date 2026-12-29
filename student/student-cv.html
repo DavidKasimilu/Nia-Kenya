@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<meta name="color-scheme" content="light dark">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="/shared/shared-config.js"></script>
 <script src="/shared/shared-pilot.js"></script>
@@ -11,6 +12,8 @@
 <link rel="stylesheet" href="/shared/shared-dashboard.css">
 <link rel="stylesheet" href="/student/student-cv.css">
 
+<link rel="stylesheet" href="/student/student-theme.css">
+<script src="/shared/shared-theme.js"></script>
 </head>
 <body data-page="profile">
 <header class="nav no-print"><div class="container nav-in">
@@ -46,6 +49,7 @@
   const { data: p } = await sb.from("profiles").select("full_name,phone,county,institution,course").eq("id", session.user.id).maybeSingle();
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) {}
   const start = { name: p?.full_name, phone: p?.phone, email: session.user.email, county: p?.county, institution: p?.institution, course: p?.course };
+  window.NiaNav?.setAvatar((p?.full_name || session.user.email || "?").trim().charAt(0).toUpperCase().replace(/[<>&]/g, ""));
   F.forEach(([k]) => ($(k).value = saved[k] ?? start[k] ?? ""));
   const v = (k) => $(k).value.trim();
   const add = (tag, text) => { if (!text) return; const e = document.createElement(tag); e.textContent = text; $("out").append(e); };

@@ -11,3 +11,5 @@
 .lst-actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1.75rem;padding:.8rem 0;position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line)}
 .lst-actions .btn-green{flex:1 1 220px}
 .lst-note{font-size:.82rem;color:var(--mute)}
+
+.lst-media{display:flex;gap:.5rem;margin:1rem 0}.lst-media:empty{display:none}.lst-media a{flex:1;min-width:0;text-align:center;font-weight:700;text-decoration:underline}.lst-media img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:.4rem}

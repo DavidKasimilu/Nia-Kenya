@@ -45,5 +45,18 @@ window.NiaMedia = (() => {
       return { media };
     } catch (err) { return { error: "Upload failed: " + err.message }; }
   }
-  return { ready, field, show, save };
+  // Removes files that were in `before`, are not in `after`, and that no other listing or draft uses.
+  async function cleanup(sb, before, after) {
+    const kept = new Set((after || []).flatMap((m) => [m.url, m.pdf]));
+    for (const m of before || []) for (const key of ["url", "pdf"]) {
+      const url = m[key]; if (!url || kept.has(url)) continue;
+      const match = JSON.stringify([{ [key]: url }]);
+      const used = await Promise.all([["opportunities", "media"], ["listing_drafts", "data->media"]].map(([t, col]) => sb.from(t).select("id").contains(col, match).limit(1)));
+      // If a check fails, the file is kept. A database without drafts has nothing to check there.
+      if (used.some((r) => r.data?.length || (r.error && !["42P01", "PGRST205"].includes(r.error.code)))) continue;
+      const path = url.split(`/public/${BUCKET}/`)[1];
+      if (path) await sb.storage.from(BUCKET).remove([decodeURIComponent(path)]);
+    }
+  }
+  return { ready, field, show, save, cleanup };
 })();

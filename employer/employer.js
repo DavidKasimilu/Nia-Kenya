@@ -193,7 +193,7 @@ function listingsView() {
     if (d.more) { e.stopPropagation(); return listingMenu(b, find(d.more)); }
     if (d.fix) return listingForm({ ...find(d.fix), id: undefined }, { replaces: find(d.fix) });
     if (d.draft) { const x = drafts.find((y) => y.id === d.draft); return listingForm(x.data, { draft: x }); }
-    if (d.drop && (await confirmBox("Delete this draft?", "It cannot be brought back.", "Delete"))) { const { error } = await sb.from("listing_drafts").delete().eq("id", d.drop); if (error) return toast(error.message); toast("Draft deleted."); route(); }
+    if (d.drop && (await confirmBox("Delete this draft?", "It cannot be brought back.", "Delete"))) { const gone = drafts.find((y) => String(y.id) === d.drop); const { error } = await sb.from("listing_drafts").delete().eq("id", d.drop); if (error) return toast(error.message); NiaMedia.cleanup(sb, gone?.data?.media); toast("Draft deleted."); route(); }
   };
 }
 async function setListing(o, patch) {
@@ -222,7 +222,7 @@ function listingMenu(btn, o) {
   }
   if (o.archived_at || !DB.archive) items.push(["trash-2", "Delete…", async () => {
     if (!(await confirmBox("Delete listing for good?", `"${o.title}" and its applications will be removed. This cannot be undone.`, "Delete"))) return;
-    const p = logoPath(o.logo_url); const { error } = await sb.from("opportunities").delete().eq("id", o.id); if (error) return toast(error.message);
+    const p = logoPath(o.logo_url); const { error } = await sb.from("opportunities").delete().eq("id", o.id); if (error) return toast(error.message); NiaMedia.cleanup(sb, o.media);
     if (p && !listings.some((x) => x.id !== o.id && x.logo_url === o.logo_url)) sb.storage.from("listing-logos").remove([p]); toast("Deleted."); route();
   }, true]);
   rowMenu(btn, items);
@@ -281,6 +281,7 @@ function listingForm(o = {}, opts = {}) {
     $("sd").disabled = true; const problem = await logo(f, row); if (problem) return bad(problem);
     const { error } = draft ? await sb.from("listing_drafts").update({ data: row, updated_at: new Date().toISOString() }).eq("id", draft.id) : await sb.from("listing_drafts").insert([{ data: row }]);
     if (error) return bad(error.message);
+    if ("media" in row) NiaMedia.cleanup(sb, o.media, row.media);
     closeModal(); toast("Draft saved."); listTab = "drafts"; go("listings");
   };
   $("lf").onsubmit = async (e) => {
@@ -288,6 +289,7 @@ function listingForm(o = {}, opts = {}) {
     const problem = await logo(f, row); if (problem) return bad(problem);
     const { error } = await (editing ? sb.from("opportunities").update(row).eq("id", o.id) : sb.from("opportunities").insert([{ ...row, status: "pending" }]));
     if (error) return bad(error.message);
+    if ("media" in row) NiaMedia.cleanup(sb, o.media, row.media);
     const old = logoPath(o.logo_url); if (editing && old && (row.logo_url === null || (row.logo_url && row.logo_url !== o.logo_url))) sb.storage.from("listing-logos").remove([old]);
     if (draft) await sb.from("listing_drafts").delete().eq("id", draft.id);
     if (opts.replaces && DB.archive) await sb.from("opportunities").update({ archived_at: new Date().toISOString() }).eq("id", opts.replaces.id);

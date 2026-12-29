@@ -38,3 +38,25 @@ end $$;
 drop trigger if exists zz_guard_media on public.opportunities;
 create trigger zz_guard_media before insert or update on public.opportunities
   for each row execute function public.guard_media();
+
+-- Old files can be removed by whoever uploaded them, or by an admin or moderator.
+drop policy if exists "listing media read own" on storage.objects;
+create policy "listing media read own" on storage.objects for select to authenticated using (
+  bucket_id = 'listing-media' and ((storage.foldername(name))[1] = auth.uid()::text
+  or exists (select 1 from public.profiles where id = auth.uid() and role::text in ('admin','moderator') and status::text is distinct from 'banned')));
+drop policy if exists "listing media delete" on storage.objects;
+create policy "listing media delete" on storage.objects for delete to authenticated using (
+  bucket_id = 'listing-media' and ((storage.foldername(name))[1] = auth.uid()::text
+  or exists (select 1 from public.profiles where id = auth.uid() and role::text in ('admin','moderator') and status::text is distinct from 'banned')));
+
+-- The public listing page shows the pictures too (same function as database-08, plus media).
+create or replace function public.public_listing(p_id text) returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object('title', o.title, 'company', o.company, 'location', o.location, 'type', o.type,
+    'description', o.description, 'deadline', o.deadline, 'source_url', o.source_url, 'verified_at', o.verified_at,
+    'work_mode', to_jsonb(o)->>'work_mode', 'pay', to_jsonb(o)->>'pay', 'duration', to_jsonb(o)->>'duration', 'logo_url', to_jsonb(o)->>'logo_url',
+    'media', o.media)
+  from opportunities o
+  where o.id::text = p_id and o.status::text = 'published' and (o.deadline is null or o.deadline > now())
+$$;
+grant execute on function public.public_listing(text) to anon, authenticated;
