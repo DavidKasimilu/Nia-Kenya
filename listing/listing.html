@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="/shared/shared-config.js"></script>
+<script src="/shared/shared-pilot.js"></script>
 <title>Opportunity | Nia</title>
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon/favicon-32x32.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
@@ -58,6 +59,9 @@
   });
   if (o.verified_at) {
     const b = document.createElement("span"); b.className = "badge"; b.textContent = "✓ Verified by Nia on " + day(o.verified_at); $("v").append(b);
+    await window.NiaPilot?.ready;
+    if (window.NiaPilot?.on) $("apply").textContent = "View on Nia";
+    if (window.NiaPilot?.on && NiaPilot.link(o)) { $("apply").href = o.source_url; $("apply").textContent = "Apply at the source"; }
     if (/^https?:\/\//i.test(o.source_url || "")) { const a = document.createElement("a"); a.href = o.source_url; a.textContent = "View source"; a.rel = "noopener noreferrer"; a.target = "_blank"; $("v").append(a); }
   }
   $("w").href = "https://wa.me/?text=" + encodeURIComponent(o.title + " at " + o.company + "\n" + location.href);

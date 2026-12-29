@@ -91,7 +91,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   (f.data || []).forEach((x) => (state.fields[x.key] = x));
   state.extra = !wm.error; $("modeGroup").classList.toggle("hidden", !state.extra);
   loadFeed(true).then(openChosenJob); icons();
-  if (window.NiaOnboard) NiaOnboard.start({ sb, user: state.user, profile: state.profile, staff: state.staff, onSaved: (p) => Object.assign(state.profile, p), showMatches: applyPreferences });
+  if (window.NiaOnboard) Promise.resolve(window.NiaPilot?.ready).then(() => NiaOnboard.start({ sb, user: state.user, profile: state.profile, staff: state.staff, onSaved: (p) => Object.assign(state.profile, p), showMatches: applyPreferences }));
   document.dispatchEvent(new Event("nia:ready"));
 });
 
@@ -159,7 +159,7 @@ function jobHtml(o, titleId) {
     <div data-emp></div>
     <p class="fine">Never pay an employer to be considered. If a listing asks for money, report it.</p>`;
 }
-const barHtml = (o) => (state.applied.has(o.id) ? `<span class="applied-note"><span class="badge"><i data-lucide="check" class="icon"></i> Applied</span> <a href="/student/student-dashboard.html#applications">Track your application</a></span>` : isOpen(o) ? `<button class="btn btn-primary btn-lg" data-apply="${esc(o.id)}">Apply <i data-lucide="arrow-right" class="icon"></i></button>` : `<span class="badge gray">Closed</span>`);
+const barHtml = (o) => (state.applied.has(o.id) ? `<span class="applied-note"><span class="badge"><i data-lucide="check" class="icon"></i> Applied</span> <a href="/student/student-dashboard.html#applications">Track your application</a></span>` : isOpen(o) ? `<button class="btn btn-primary btn-lg" data-apply="${esc(o.id)}">${window.NiaPilot?.on ? "Apply at the source" : "Apply"} <i data-lucide="arrow-right" class="icon"></i></button>` : `<span class="badge gray">Closed</span>`);
 function wireBar(box, o) { const b = box.querySelector("[data-apply]"); if (b) b.onclick = () => { closeAll(); openApply(o.id); }; }
 
 function swipeToClose(sheet) {
@@ -259,6 +259,10 @@ function fieldHtml(k) {
 function openApply(id) {
   if (state.staff) return toast("Administrators can't apply for opportunities.");
   const o = find(id); if (!o) return;
+  if (window.NiaPilot?.on) {
+    const url = NiaPilot.link(o); if (!url) return toast("No application link yet for this opportunity.");
+    return void (url.startsWith("mailto:") ? (location.href = url) : window.open(url, "_blank", "noopener,noreferrer"));
+  }
   if (state.required && !state.subActive) return openPaywall(o);
   state.current = o; $("applyTitle").textContent = o.title; $("applyCompany").textContent = `${o.company} · ${o.location}`;
   $("applyFields").innerHTML = (o.required_fields || []).map(fieldHtml).join("");

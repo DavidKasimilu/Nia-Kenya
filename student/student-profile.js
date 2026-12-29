@@ -27,7 +27,8 @@ const TAB_LABEL = { profile: "Profile details", applications: "Applications", al
 let shown = null, started = false;
 function route() {
   const h = location.hash.slice(1), mobile = matchMedia("(max-width: 760px)").matches;
-  const t = TABS.includes(h) ? h : mobile ? null : "profile";
+  const paused = window.NiaPilot?.on && ["applications", "subscription", "affiliate"].includes(h);
+  const t = TABS.includes(h) && !paused ? h : mobile ? null : "profile";
   document.body.classList.toggle("p-detail", !!t);
   TABS.forEach((x) => $("tab-" + x).classList.toggle("hidden", x !== t));
   document.querySelectorAll("#pmenu a[data-tab]").forEach((a) => a.classList.toggle("active", a.dataset.tab === t));
@@ -61,6 +62,11 @@ async function start() {
   $("confirmYes").onclick = removeCv;
   $("bigAvatar").onclick = openAvatars; $("avClose").onclick = () => $("avatarModal").classList.add("hidden");
   $("avFile").onchange = uploadAvatar;
+  $("avRemove").onclick = async () => {
+    const old = pathOf(profile.avatar_url, "avatars");
+    await setAvatar(null);
+    if (!profile.avatar_url && old && old.startsWith(user.id + "/")) sb.storage.from("avatars").remove([old]);
+  };
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll(".modal-overlay").forEach((m) => m.classList.add("hidden")); });
   loadApplications(); loadSub(); loadAff(); loadAlerts();
 }
@@ -78,7 +84,7 @@ async function saveProfile(e) {
 function completeness() {
   Object.assign(state.profile || {}, profile);
   const need = [["full_name", "your name"], ["phone", "your phone number"], ["county", "your county"], ["institution", "your institution"], ["course", "your course"], ["bio", "a short bio"], ["resume_url", "your CV"]];
-  const miss = need.filter(([k]) => !String(profile[k] || "").trim()), pct = Math.round(((need.length - miss.length) / need.length) * 100);
+  const miss = need.filter(([k]) => !(window.NiaPilot?.on && ["phone", "bio", "resume_url"].includes(k))).filter(([k]) => !String(profile[k] || "").trim()), pct = Math.round(((need.length - (window.NiaPilot?.on ? 3 : 0) - miss.length) / (need.length - (window.NiaPilot?.on ? 3 : 0))) * 100);
   if ($("pFill")) { $("pFill").style.width = pct + "%"; $("pHint").textContent = miss.length ? `Profile ${pct}% complete. Add ${miss[0][1]}.` : "Your profile is complete."; $("pBar").classList.remove("hidden"); }
 }
 function renderCv() {

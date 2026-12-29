@@ -302,10 +302,24 @@ function openSearch() {
 
 /* ---------- Settings ---------- */
 async function settings(tab) {
-  const tabs = isAdmin ? [["security", "Security"], ["avatars", "Avatars"], ["fields", "Applicant details"], ["modules", "Modules"]] : [["security", "Security"]];
+  const tabs = isAdmin ? [["security", "Security"], ["avatars", "Avatars"], ["fields", "Applicant details"], ["modules", "Modules"], ["pilot", "Pilot"]] : [["security", "Security"]];
   if (!tabs.some((t) => t[0] === tab)) tab = "security";
   $("view").innerHTML = `<div class="tabrow">${tabs.map(([k, l]) => `<a href="#settings/${k}" class="${k === tab ? "on" : ""}">${l}</a>`).join("")}</div><div id="setPane"></div>`;
-  await { security: securityPane, avatars, fields: fieldsView, modules: modulesPane }[tab]();
+  await { security: securityPane, avatars, fields: fieldsView, modules: modulesPane, pilot: pilotPane }[tab]();
+}
+async function pilotPane() {
+  const { data, error } = await sb.from("app_settings").select("value").eq("key", "pilot_mode").maybeSingle();
+  if (error) { $("setPane").innerHTML = empty("Could not load pilot mode: " + error.message); return; }
+  const on = data?.value === true;
+  $("setPane").onchange = null;
+  $("setPane").innerHTML = `<div class="panel"><h2>Pilot mode is ${on ? "ON" : "OFF"}</h2>
+    <p class="sub">While on: the paywall is off, and new applications, program sign-ups, commissions, CV and photo uploads, phone, WhatsApp and bio are paused. Existing data is not deleted.</p>
+    <button class="btn ${on ? "btn-ghost" : "btn-green"}" id="pilotBtn">${on ? "End pilot" : "Switch to pilot"}</button></div>`;
+  $("pilotBtn").onclick = async () => {
+    if (!(await confirmBox(on ? "End the pilot?" : "Switch to pilot?", on ? "Paused features start again and the paywall returns to its earlier setting." : "Students will not be able to apply, pay or upload while the pilot is on.", on ? "End pilot" : "Switch"))) return;
+    const r = await sb.rpc("set_pilot_mode", { p_on: !on }); if (r.error) return toast(r.error.message);
+    await log("pilot." + (on ? "off" : "on"), "settings", "pilot_mode"); toast("Pilot mode " + (on ? "off" : "on") + "."); pilotPane();
+  };
 }
 async function modulesPane() {
   const rows = [["programs", "Programs", "Ambassador and other programs students can sign up for."], ["affiliates", "Affiliates", "Referral commissions and payouts."]];

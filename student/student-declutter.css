@@ -29,7 +29,7 @@ body #chips .chip::after,body .filter-panel button::after{content:"";position:ab
 /* Swipe to close */
 @media (max-width:640px){.job-body{overscroll-behavior:contain}.job-sheet::before{content:"";flex:none;width:40px;height:4px;border-radius:4px;background:var(--line);margin:8px auto 0}}
 /* Camera badge sits beside the initial, not over it */
-.p-av{overflow:visible}.p-av img{border-radius:50%}
+.p-av{overflow:visible}.p-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
 .p-av span{inset:auto -4px -2px auto;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:var(--ink)}
 .p-av span .icon{width:15px;height:15px}
 @media (prefers-reduced-motion:reduce){.ib::after,#bellBtn::after{transition:none}}
